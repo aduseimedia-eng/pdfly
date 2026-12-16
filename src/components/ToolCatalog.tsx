@@ -1,0 +1,129 @@
+import { useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  Code2,
+  FileImage,
+  FileSpreadsheet,
+  FileText,
+  FileType2,
+  Files,
+  Grid2X2,
+  Image,
+  LockKeyhole,
+  PenLine,
+  RotateCw,
+  ScanLine,
+  Search,
+  ShieldCheck,
+  Signature,
+  Sparkles,
+  Stamp,
+  Table2,
+  Wrench,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { PdfTool } from "./PdfTools";
+
+type Category =
+  | "Organize PDF"
+  | "Convert from PDF"
+  | "Convert to PDF"
+  | "Edit PDF"
+  | "Other tools";
+type ToolEntry = {
+  id: string;
+  name: string;
+  description: string;
+  category: Category;
+  icon: LucideIcon;
+  available?: PdfTool;
+};
+
+const categories = [
+  "All tools",
+  "Organize PDF",
+  "Convert from PDF",
+  "Convert to PDF",
+  "Edit PDF",
+  "Other tools",
+] as const;
+
+const tools: ToolEntry[] = [
+  { id: "merge", name: "Merge PDF", description: "Combine PDFs in the order you want.", category: "Organize PDF", icon: Files, available: "merge" },
+  { id: "split", name: "Split PDF", description: "Separate selected pages into independent PDF files.", category: "Organize PDF", icon: Grid2X2 },
+  { id: "compress", name: "Compress PDF", description: "Reduce file size while keeping the document readable.", category: "Organize PDF", icon: FileText },
+  { id: "pdf-word", name: "PDF to Word", description: "Extract selectable text into an editable Word document.", category: "Convert from PDF", icon: FileType2, available: "word" },
+  { id: "pdf-powerpoint", name: "PDF to PowerPoint", description: "Turn PDF pages into an editable slide deck.", category: "Convert from PDF", icon: FileType2 },
+  { id: "pdf-excel", name: "PDF to Excel", description: "Extract tables and data from a PDF into a spreadsheet.", category: "Convert from PDF", icon: FileSpreadsheet },
+  { id: "word-pdf", name: "Word to PDF", description: "Convert DOC and DOCX documents into PDFs.", category: "Convert to PDF", icon: FileText },
+  { id: "powerpoint-pdf", name: "PowerPoint to PDF", description: "Convert PPT and PPTX presentations into PDFs.", category: "Convert to PDF", icon: FileType2 },
+  { id: "excel-pdf", name: "Excel to PDF", description: "Convert spreadsheets into easy-to-share PDFs.", category: "Convert to PDF", icon: Table2 },
+  { id: "edit", name: "Edit PDF", description: "Add text, images, shapes, and annotations.", category: "Edit PDF", icon: PenLine },
+  { id: "pdf-jpg", name: "PDF to JPG", description: "Convert PDF pages to images or extract embedded images.", category: "Convert from PDF", icon: FileImage },
+  { id: "jpg-pdf", name: "JPG to PDF", description: "Create a PDF from images and set their order.", category: "Convert to PDF", icon: Image },
+  { id: "sign", name: "Sign PDF", description: "Add your signature to a PDF document.", category: "Edit PDF", icon: Signature },
+  { id: "watermark", name: "Watermark", description: "Stamp text or an image over PDF pages.", category: "Edit PDF", icon: Stamp },
+  { id: "rotate", name: "Rotate PDF", description: "Rotate pages in one or more PDF files.", category: "Organize PDF", icon: RotateCw },
+  { id: "html-pdf", name: "HTML to PDF", description: "Convert HTML content into a PDF document.", category: "Convert to PDF", icon: Code2 },
+  { id: "unlock", name: "Unlock PDF", description: "Remove password security from a PDF you are allowed to access.", category: "Other tools", icon: LockKeyhole },
+  { id: "protect", name: "Protect PDF", description: "Encrypt a PDF with a password.", category: "Other tools", icon: ShieldCheck },
+  { id: "organize", name: "Organize PDF", description: "Reorder, remove, or add pages to a document.", category: "Organize PDF", icon: Grid2X2 },
+  { id: "pdf-a", name: "PDF to PDF/A", description: "Prepare documents for long-term archiving.", category: "Other tools", icon: FileText },
+  { id: "repair", name: "Repair PDF", description: "Try to recover pages from a damaged PDF.", category: "Other tools", icon: Wrench },
+  { id: "page-numbers", name: "Page numbers", description: "Add page numbers with adjustable placement and style.", category: "Edit PDF", icon: Table2 },
+  { id: "scan", name: "Scan to PDF", description: "Capture document pages with a device camera.", category: "Other tools", icon: ScanLine },
+  { id: "ocr", name: "OCR PDF", description: "Make scanned pages searchable and selectable.", category: "Other tools", icon: ScanLine },
+  { id: "compare", name: "Compare PDF", description: "Compare two versions and spot their differences.", category: "Other tools", icon: Sparkles },
+];
+
+type Props = { onSelect: (tool: PdfTool) => void };
+
+export default function ToolCatalog({ onSelect }: Props) {
+  const [category, setCategory] = useState<(typeof categories)[number]>("All tools");
+  const [query, setQuery] = useState("");
+  const shown = useMemo(
+    () =>
+      tools.filter((tool) => {
+        const matchesCategory = category === "All tools" || tool.category === category;
+        const matchesQuery = `${tool.name} ${tool.description}`.toLowerCase().includes(query.toLowerCase());
+        return matchesCategory && matchesQuery;
+      }),
+    [category, query],
+  );
+
+  return (
+    <section className="tool-catalog">
+      <div className="tool-catalog-heading">
+        <div>
+          <div className="section-eyebrow">FREE PDF TOOLS · NO ACCOUNT</div>
+          <h2>Everything you need for your PDFs</h2>
+          <p>Choose a tool. Your files are processed on your device.</p>
+        </div>
+        <label className="tool-catalog-search">
+          <Search size={16} />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a tool..." />
+        </label>
+      </div>
+      <div className="tool-category-list" aria-label="Filter tools by category">
+        {categories.map((item) => (
+          <button key={item} className={category === item ? "selected" : ""} onClick={() => setCategory(item)}>{item}</button>
+        ))}
+      </div>
+      <div className="catalog-count">{shown.length} {shown.length === 1 ? "tool" : "tools"}</div>
+      {shown.length ? (
+        <div className="tool-catalog-grid">
+          {shown.map(({ id, name, description, icon: Icon, available }) => (
+            <article className={`catalog-tool-card ${available ? "tool-ready" : "tool-planned"}`} key={id}>
+              <span className="catalog-tool-icon"><Icon size={19} /></span>
+              <div className="catalog-tool-copy"><h3>{name}</h3><p>{description}</p></div>
+              {available ? (
+                <button className="catalog-tool-action" onClick={() => onSelect(available)} aria-label={`Open ${name}`}><ArrowUpRight size={17} /></button>
+              ) : <span className="tool-status">Planned</span>}
+            </article>
+          ))}
+        </div>
+      ) : <div className="empty-state"><Search size={21} /><strong>No tools match that search</strong><span>Try another name or category.</span></div>}
+      <p className="catalog-footnote">PDF to Word currently extracts selectable text. Scanned pages and complex layouts may need adjustments.</p>
+    </section>
+  );
+}

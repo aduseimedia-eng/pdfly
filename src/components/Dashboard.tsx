@@ -13,6 +13,7 @@ import {
 import { useMemo, useRef, useState } from "react";
 import DocumentCard from "./DocumentCard";
 import PdfTools, { type PdfTool } from "./PdfTools";
+import ToolCatalog from "./ToolCatalog";
 import type { NavigationItem, PdfDocument } from "../types";
 
 type Props = {
@@ -96,7 +97,7 @@ export default function Dashboard({
           </div>
         </div>
         <div className="header-tools">
-          <label className="search-box">
+          <label className="search-box" hidden={active === "PDF Tools"}>
             <Search size={17} />
             <input
               value={query}
@@ -109,7 +110,10 @@ export default function Dashboard({
         </div>
       </header>
       <div className="dashboard-content">
-        <section className="welcome-row">
+        {active === "PDF Tools" && (
+          <ToolCatalog onSelect={setActiveTool} />
+        )}
+        <section className="welcome-row" hidden={active === "PDF Tools"}>
           <div>
             <div className="eyebrow">
               <span className="eyebrow-dot" /> FREE PDF READER
@@ -152,7 +156,7 @@ export default function Dashboard({
             <span className="upload-type">FREE · PRIVATE · LOCAL</span>
           </section>
         )}
-        <section className="free-tools-section">
+        <section className="free-tools-section" hidden={active === "PDF Tools"}>
           <div className="free-tools-heading">
             <div>
               <div className="section-eyebrow">FREE TOOLS · NO ACCOUNT</div>
@@ -189,7 +193,7 @@ export default function Dashboard({
             </button>
           </div>
         </section>
-        <section className="documents-section">
+        <section className="documents-section" hidden={active === "PDF Tools"}>
           <div className="section-top">
             <div>
               <div className="section-eyebrow">
@@ -244,7 +248,7 @@ export default function Dashboard({
             </div>
           )}
         </section>
-        <footer className="dashboard-footer">
+        <footer className="dashboard-footer" hidden={active === "PDF Tools"}>
           <span>
             PDFly <span className="footer-dot">·</span> Read with clarity
           </span>

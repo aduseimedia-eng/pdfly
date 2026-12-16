@@ -8,6 +8,7 @@ import {
   Star,
   Sun,
   X,
+  Wrench,
 } from "lucide-react";
 import Brand from "./Brand";
 import type { NavigationItem } from "../types";
@@ -28,6 +29,7 @@ const links: { name: NavigationItem; icon: typeof Home }[] = [
   { name: "Recent", icon: FileClock },
   { name: "Starred", icon: Star },
   { name: "All Documents", icon: Files },
+  { name: "PDF Tools", icon: Wrench },
 ];
 
 export default function Sidebar({

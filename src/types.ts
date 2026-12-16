@@ -10,6 +10,11 @@ export type PdfDocument = {
   file?: File;
 };
 
-export type NavigationItem = "Home" | "Recent" | "Starred" | "All Documents";
+export type NavigationItem =
+  | "Home"
+  | "Recent"
+  | "Starred"
+  | "All Documents"
+  | "PDF Tools";
 export type AnnotationTool =
   "Select" | "Highlight" | "Underline" | "Draw" | "Text note";
