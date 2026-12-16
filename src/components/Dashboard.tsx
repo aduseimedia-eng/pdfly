@@ -9,6 +9,7 @@ import {
   List,
   Search,
   SlidersHorizontal,
+  Wrench,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import DocumentCard from "./DocumentCard";
@@ -18,6 +19,7 @@ import type { NavigationItem, PdfDocument } from "../types";
 
 type Props = {
   active: NavigationItem;
+  onNavigate: (item: NavigationItem) => void;
   onOpen: (doc: PdfDocument) => void;
   docs: PdfDocument[];
   onStar: (id: string) => void;
@@ -27,6 +29,7 @@ type Props = {
 
 export default function Dashboard({
   active,
+  onNavigate,
   onOpen,
   docs,
   onStar,
@@ -95,6 +98,14 @@ export default function Dashboard({
           <div className="breadcrumbs">
             PDFly <span>/</span> <b>{active}</b>
           </div>
+          <button
+            className={`top-nav-tool ${active === "PDF Tools" ? "active" : ""}`}
+            onClick={() => onNavigate("PDF Tools")}
+            aria-current={active === "PDF Tools" ? "page" : undefined}
+          >
+            <Wrench size={16} />
+            <span>PDF Tools</span>
+          </button>
         </div>
         <div className="header-tools">
           <label className="search-box" hidden={active === "PDF Tools"}>
@@ -110,9 +121,7 @@ export default function Dashboard({
         </div>
       </header>
       <div className="dashboard-content">
-        {active === "PDF Tools" && (
-          <ToolCatalog onSelect={setActiveTool} />
-        )}
+        {active === "PDF Tools" && <ToolCatalog onSelect={setActiveTool} />}
         <section className="welcome-row" hidden={active === "PDF Tools"}>
           <div>
             <div className="eyebrow">

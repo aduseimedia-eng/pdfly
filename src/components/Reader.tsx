@@ -15,6 +15,7 @@ import {
   Type,
   Underline,
   X,
+  Wrench,
   ZoomIn,
 } from "lucide-react";
 import { useState } from "react";
@@ -55,9 +56,11 @@ function createPreviewPdf() {
 export default function Reader({
   document: fileDoc,
   onBack,
+  onTools,
 }: {
   document: PdfDocument;
   onBack: () => void;
+  onTools: () => void;
 }) {
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(100);
@@ -104,6 +107,9 @@ export default function Reader({
           )}
         </div>
         <div className="reader-top-actions">
+          <button className="reader-tools-link" onClick={onTools}>
+            <Wrench size={15} /> <span>PDF Tools</span>
+          </button>
           <span className="saved-status">
             <i /> Saved
           </span>
@@ -131,16 +137,6 @@ export default function Reader({
             onClick={() => window.print()}
           >
             <Printer size={17} />
-          </button>
-          <span className="top-separator" />
-          <button
-            className="reader-share"
-            onClick={() => setReaderMenu((v) => !v)}
-          >
-            Share <ChevronDown size={14} />
-          </button>
-          <button className="avatar avatar-small" aria-label="Account">
-            JD
           </button>
         </div>
       </header>

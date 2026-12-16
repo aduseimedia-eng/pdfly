@@ -1848,7 +1848,9 @@ input:focus-visible {
 }
 .tool-catalog-heading h2 {
   margin: 8px 0 6px;
-  font: 700 25px Manrope, sans-serif;
+  font:
+    700 25px Manrope,
+    sans-serif;
   letter-spacing: -0.9px;
 }
 .tool-catalog-heading p {
@@ -2000,12 +2002,65 @@ input:focus-visible {
   background: #383047;
   color: #c4b2f4;
 }
+.top-nav-tool,
+.reader-tools-link {
+  height: 31px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid #e8e2f3;
+  border-radius: 6px;
+  background: #f8f6fc;
+  color: #7052bf;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.top-nav-tool:hover,
+.top-nav-tool.active,
+.reader-tools-link:hover {
+  border-color: #d8cdec;
+  background: #f0ebf9;
+  color: #6240bf;
+}
+.reader-tools-link {
+  height: 29px;
+  margin-right: 5px;
+  font-size: 10px;
+}
+.dark-theme .top-nav-tool,
+.dark-theme .reader-tools-link {
+  border-color: #514660;
+  background: #383047;
+  color: #c4b2f4;
+}
 @media (max-width: 1000px) {
   .tool-catalog-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 700px) {
+  .breadcrumbs,
+  .free-pill {
+    display: none;
+  }
+  .top-nav-tool {
+    width: 31px;
+    padding: 0;
+  }
+  .top-nav-tool span,
+  .reader-tools-link span {
+    display: none;
+  }
+  .reader-tools-link {
+    width: 28px;
+    padding: 0;
+    margin-right: 1px;
+    border: 0;
+    background: transparent;
+  }
   .tool-catalog-heading {
     align-items: stretch;
     flex-direction: column;

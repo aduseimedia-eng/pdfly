@@ -52,6 +52,7 @@ export default function App() {
           />
           <Dashboard
             active={active}
+            onNavigate={setActive}
             onOpen={openDocument}
             docs={docs}
             onStar={(id) =>
@@ -70,6 +71,10 @@ export default function App() {
         <Reader
           document={currentDocument}
           onBack={() => setCurrentDocument(null)}
+          onTools={() => {
+            setCurrentDocument(null);
+            setActive("PDF Tools");
+          }}
         />
       )}
     </div>
