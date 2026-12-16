@@ -2,15 +2,17 @@ import {
   ArrowUpRight,
   ChevronDown,
   Clock3,
+  Combine,
   FileUp,
+  FileType2,
   Grid2X2,
   List,
   Search,
   SlidersHorizontal,
-  Sparkles,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import DocumentCard from "./DocumentCard";
+import PdfTools, { type PdfTool } from "./PdfTools";
 import type { NavigationItem, PdfDocument } from "../types";
 
 type Props = {
@@ -33,6 +35,7 @@ export default function Dashboard({
   const [query, setQuery] = useState("");
   const [dragging, setDragging] = useState(false);
   const [list, setList] = useState(false);
+  const [activeTool, setActiveTool] = useState<PdfTool | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const shown = useMemo(
     () =>
@@ -89,7 +92,7 @@ export default function Dashboard({
             <Grid2X2 size={18} />
           </button>
           <div className="breadcrumbs">
-            Workspace <span>/</span> <b>{active}</b>
+            PDFly <span>/</span> <b>{active}</b>
           </div>
         </div>
         <div className="header-tools">
@@ -102,22 +105,20 @@ export default function Dashboard({
             />
             <kbd>⌘ K</kbd>
           </label>
-          <button className="avatar avatar-small" aria-label="Account">
-            JD
-          </button>
+          <span className="free-pill">FREE · NO SIGN-IN</span>
         </div>
       </header>
       <div className="dashboard-content">
         <section className="welcome-row">
           <div>
             <div className="eyebrow">
-              <span className="eyebrow-dot" /> YOUR SPACE, IN FOCUS
+              <span className="eyebrow-dot" /> FREE PDF READER
             </div>
             <h1>
               {title}
               <span className="heading-period">.</span>
             </h1>
-            <p>Everything you’ve been reading, all in one place.</p>
+            <p>Read, merge, and convert PDFs. No account needed.</p>
           </div>
           <button
             className="button-primary"
@@ -139,8 +140,8 @@ export default function Dashboard({
               <FileUp size={20} />
             </div>
             <div className="upload-copy">
-              <strong>Drop a PDF to get started</strong>
-              <span>Bring your documents into your workspace</span>
+              <strong>Open a PDF from your device</strong>
+              <span>Read and work with files locally, without signing in</span>
             </div>
             <button
               className="button-secondary"
@@ -148,9 +149,46 @@ export default function Dashboard({
             >
               Browse files <ArrowUpRight size={14} />
             </button>
-            <span className="upload-type">PDF · MAX 50 MB</span>
+            <span className="upload-type">FREE · PRIVATE · LOCAL</span>
           </section>
         )}
+        <section className="free-tools-section">
+          <div className="free-tools-heading">
+            <div>
+              <div className="section-eyebrow">FREE TOOLS · NO ACCOUNT</div>
+              <h2>Make more of your PDFs</h2>
+            </div>
+            <span className="local-processing">Processed on your device</span>
+          </div>
+          <div className="free-tools-grid">
+            <button
+              className="free-tool-card"
+              onClick={() => setActiveTool("merge")}
+            >
+              <span className="free-tool-icon">
+                <Combine size={20} />
+              </span>
+              <span className="free-tool-copy">
+                <strong>Merge PDFs</strong>
+                <small>Combine files in your chosen order</small>
+              </span>
+              <ArrowUpRight size={16} className="free-tool-arrow" />
+            </button>
+            <button
+              className="free-tool-card"
+              onClick={() => setActiveTool("word")}
+            >
+              <span className="free-tool-icon word-icon">
+                <FileType2 size={20} />
+              </span>
+              <span className="free-tool-copy">
+                <strong>Convert to Word</strong>
+                <small>Make PDF text editable in Word</small>
+              </span>
+              <ArrowUpRight size={16} className="free-tool-arrow" />
+            </button>
+          </div>
+        </section>
         <section className="documents-section">
           <div className="section-top">
             <div>
@@ -206,25 +244,16 @@ export default function Dashboard({
             </div>
           )}
         </section>
-        <section className="reading-note">
-          <div className="note-icon">
-            <Sparkles size={17} />
-          </div>
-          <p>
-            <strong>A little more room to think.</strong>
-            <span>Your documents stay right here, ready when you are.</span>
-          </p>
-          <span className="note-decoration">✳</span>
-        </section>
         <footer className="dashboard-footer">
           <span>
             PDFly <span className="footer-dot">·</span> Read with clarity
           </span>
-          <span>
-            All changes saved <i className="saved-dot" />
-          </span>
+          <span>Free to use · No sign-in required</span>
         </footer>
       </div>
+      {activeTool && (
+        <PdfTools tool={activeTool} onClose={() => setActiveTool(null)} />
+      )}
     </main>
   );
 }

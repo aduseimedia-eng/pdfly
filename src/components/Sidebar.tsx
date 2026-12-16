@@ -69,7 +69,7 @@ export default function Sidebar({
             <X size={18} />
           </button>
         </div>
-        <div className="workspace-label">WORKSPACE</div>
+        <div className="workspace-label">YOUR LIBRARY</div>
         <nav className="side-nav">
           {links.map(({ name, icon: Icon }) => (
             <button
@@ -88,15 +88,12 @@ export default function Sidebar({
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="storage-card">
-            <div className="storage-head">
-              <span>Storage</span>
-              <span>24%</span>
+          <div className="free-access-card">
+            <span className="free-access-dot" />
+            <div>
+              <strong>Free for everyone</strong>
+              <small>No account or sign-in</small>
             </div>
-            <div className="storage-track">
-              <span />
-            </div>
-            <div className="storage-foot">2.4 GB of 10 GB used</div>
           </div>
           <button
             className="nav-link"
@@ -111,14 +108,6 @@ export default function Sidebar({
             <Settings2 size={18} />
             <span>Settings</span>
           </button>
-          <div className="profile">
-            <div className="avatar">JD</div>
-            <div className="profile-copy">
-              <strong>Jordan Davis</strong>
-              <small>Personal workspace</small>
-            </div>
-            <span className="profile-more">•••</span>
-          </div>
         </div>
       </aside>
     </>
