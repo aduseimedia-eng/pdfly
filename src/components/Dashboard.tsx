@@ -6,12 +6,14 @@ import {
   FileUp,
   FileType2,
   Grid2X2,
+  House,
   List,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import DocumentCard from "./DocumentCard";
+import Brand from "./Brand";
 import PdfTools, { type PdfTool } from "./PdfTools";
 import TopToolsMenu from "./TopToolsMenu";
 import ToolCatalog from "./ToolCatalog";
@@ -95,9 +97,14 @@ export default function Dashboard({
           >
             <Grid2X2 size={18} />
           </button>
-          <div className="breadcrumbs">
-            PDFly <span>/</span> <b>{active}</b>
-          </div>
+          <Brand />
+          <span className="header-nav-divider" />
+          <button
+            className={`header-nav-link ${active !== "PDF Tools" ? "active" : ""}`}
+            onClick={() => onNavigate("Home")}
+          >
+            <House size={15} /> <span>Library</span>
+          </button>
           <TopToolsMenu
             onOpenTool={setActiveTool}
             onBrowseAll={() => onNavigate("PDF Tools")}
