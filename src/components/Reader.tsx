@@ -1,0 +1,423 @@
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Expand,
+  Highlighter,
+  Minus,
+  MousePointer2,
+  PenLine,
+  Printer,
+  RotateCw,
+  Search,
+  Type,
+  Underline,
+  X,
+  ZoomIn,
+} from "lucide-react";
+import { useState } from "react";
+import type { AnnotationTool, PdfDocument } from "../types";
+
+const tools: { name: AnnotationTool; icon: typeof MousePointer2 }[] = [
+  { name: "Select", icon: MousePointer2 },
+  { name: "Highlight", icon: Highlighter },
+  { name: "Underline", icon: Underline },
+  { name: "Draw", icon: PenLine },
+  { name: "Text note", icon: Type },
+];
+
+function createPreviewPdf() {
+  const stream = "BT /F1 18 Tf 52 760 Td (PDFly local preview) Tj ET";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  objects.forEach((object, index) => {
+    offsets.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xrefOffset = pdf.length;
+  pdf += `xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
+  offsets.slice(1).forEach((offset) => {
+    pdf += `${offset.toString().padStart(10, "0")} 00000 n \n`;
+  });
+  pdf += `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return pdf;
+}
+
+export default function Reader({
+  document: fileDoc,
+  onBack,
+}: {
+  document: PdfDocument;
+  onBack: () => void;
+}) {
+  const [page, setPage] = useState(1);
+  const [zoom, setZoom] = useState(100);
+  const [tool, setTool] = useState<AnnotationTool>("Select");
+  const [rotation, setRotation] = useState(0);
+  const [showThumbs, setShowThumbs] = useState(true);
+  const [search, setSearch] = useState(false);
+  const [term, setTerm] = useState("");
+  const [readerMenu, setReaderMenu] = useState(false);
+  const changePage = (value: number) =>
+    setPage(Math.max(1, Math.min(fileDoc.pages, value)));
+  return (
+    <main className="reader-screen">
+      <header className="reader-topbar">
+        <div className="reader-file">
+          <button
+            className="icon-button back-button"
+            aria-label="Back to dashboard"
+            onClick={onBack}
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <span className="reader-file-icon">
+            <span>PDF</span>
+          </span>
+          <div className="reader-filename">
+            <strong>{fileDoc.name}</strong>
+            <span>
+              {fileDoc.size} <i /> {fileDoc.pages} pages
+            </span>
+          </div>
+          <button
+            className="icon-button file-menu"
+            aria-label="Document options"
+            onClick={() => setReaderMenu((v) => !v)}
+          >
+            <ChevronDown size={16} />
+          </button>
+          {readerMenu && (
+            <div className="reader-dropdown">
+              <button onClick={onBack}>Close document</button>
+              <button onClick={() => window.print()}>Print document</button>
+            </div>
+          )}
+        </div>
+        <div className="reader-top-actions">
+          <span className="saved-status">
+            <i /> Saved
+          </span>
+          <span className="top-separator" />
+          <button
+            className="icon-button"
+            aria-label="Download"
+            onClick={() => {
+              const a = document.createElement("a");
+              const file =
+                fileDoc.file ??
+                new Blob([createPreviewPdf()], { type: "application/pdf" });
+              const url = URL.createObjectURL(file);
+              a.href = url;
+              a.download = fileDoc.name;
+              a.click();
+              window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }}
+          >
+            <Download size={17} />
+          </button>
+          <button
+            className="icon-button"
+            aria-label="Print"
+            onClick={() => window.print()}
+          >
+            <Printer size={17} />
+          </button>
+          <span className="top-separator" />
+          <button
+            className="reader-share"
+            onClick={() => setReaderMenu((v) => !v)}
+          >
+            Share <ChevronDown size={14} />
+          </button>
+          <button className="avatar avatar-small" aria-label="Account">
+            JD
+          </button>
+        </div>
+      </header>
+      <div className="reader-toolbar">
+        <div className="toolbar-group">
+          <button
+            className="tool-text-button"
+            onClick={() => setShowThumbs((v) => !v)}
+          >
+            {showThumbs ? (
+              <X size={16} />
+            ) : (
+              <span className="thumbnail-glyph">▤</span>
+            )}
+            <span>Pages</span>
+          </button>
+          <span className="toolbar-separator" />
+        </div>
+        <div className="toolbar-group page-nav">
+          <button
+            className="icon-button"
+            onClick={() => changePage(page - 1)}
+            aria-label="Previous page"
+            disabled={page <= 1}
+          >
+            <ChevronLeft size={17} />
+          </button>
+          <input
+            aria-label="Current page"
+            type="number"
+            min={1}
+            max={fileDoc.pages}
+            value={page}
+            onChange={(e) => changePage(Number(e.target.value) || 1)}
+          />
+          <span className="page-total">/ {fileDoc.pages}</span>
+          <button
+            className="icon-button"
+            onClick={() => changePage(page + 1)}
+            aria-label="Next page"
+            disabled={page >= fileDoc.pages}
+          >
+            <ChevronRight size={17} />
+          </button>
+        </div>
+        <span className="toolbar-spacer" />
+        <div className="annotation-tools">
+          {tools.map(({ name, icon: Icon }, i) => (
+            <button
+              key={name}
+              className={`annotation-button ${tool === name ? "chosen" : ""}`}
+              aria-label={name}
+              title={name}
+              onClick={() => setTool(name)}
+            >
+              <Icon size={16} />
+              {i === 0 && <span>{name}</span>}
+            </button>
+          ))}
+          <span className="toolbar-separator" />
+          <button
+            className="annotation-button color-button"
+            title="Annotation color"
+          >
+            <span />
+          </button>
+        </div>
+        <span className="toolbar-spacer" />
+        <div className="toolbar-group zoom-group">
+          <button
+            className="icon-button"
+            aria-label="Zoom out"
+            onClick={() => setZoom((v) => Math.max(50, v - 10))}
+          >
+            <Minus size={16} />
+          </button>
+          <button className="zoom-value" onClick={() => setZoom(100)}>
+            {zoom}%
+          </button>
+          <button
+            className="icon-button"
+            aria-label="Zoom in"
+            onClick={() => setZoom((v) => Math.min(160, v + 10))}
+          >
+            <ZoomIn size={16} />
+          </button>
+          <span className="toolbar-separator" />
+          <button
+            className="icon-button"
+            aria-label="Rotate page"
+            onClick={() => setRotation((v) => v + 90)}
+          >
+            <RotateCw size={16} />
+          </button>
+          <button
+            className="icon-button"
+            aria-label="Full screen"
+            onClick={() => document.documentElement.requestFullscreen?.()}
+          >
+            <Expand size={15} />
+          </button>
+        </div>
+      </div>
+      {search && (
+        <div className="reader-search">
+          <Search size={16} />
+          <input
+            autoFocus
+            placeholder="Find in document..."
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+          />
+          <span>{term ? "1 of 3" : ""}</span>
+          <button
+            onClick={() => {
+              setSearch(false);
+              setTerm("");
+            }}
+            aria-label="Close search"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      <div className="reader-workspace">
+        {showThumbs && (
+          <aside className="thumbnail-rail">
+            <div className="thumb-heading">
+              PAGES <span>{fileDoc.pages}</span>
+            </div>
+            {[1, 2, 3, 4].map((n) => (
+              <button
+                key={n}
+                className={`thumbnail-item ${page === n ? "current" : ""}`}
+                onClick={() => changePage(n)}
+              >
+                <div className="thumbnail-paper">
+                  <span className="thumb-kicker">
+                    {n === 1 ? "PDFLY JOURNAL" : "SECTION 0" + n}
+                  </span>
+                  <span className="thumb-heading-lines" />
+                  <span className="thumb-body-lines" />
+                  <span className="thumb-mark" />
+                </div>
+                <span>{n}</span>
+              </button>
+            ))}
+            <button className="more-pages">•••</button>
+          </aside>
+        )}
+        <section className="canvas-area">
+          <div className="canvas-toolbar">
+            <div className="canvas-location">
+              <span className="purple-dot" /> Viewing page {page} <span>·</span>{" "}
+              <span>
+                {tool === "Select" ? "Read mode" : `${tool} tool active`}
+              </span>
+            </div>
+            <button
+              className="canvas-search-button"
+              onClick={() => setSearch((v) => !v)}
+            >
+              <Search size={15} /> Find
+            </button>
+          </div>
+          <div className="page-stage">
+            <article
+              className="pdf-page"
+              style={{
+                transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
+              }}
+            >
+              {page === 1 ? (
+                <div className="cover-layout">
+                  <div className="mock-brand">
+                    pdfly<span> / JOURNAL</span>
+                  </div>
+                  <div className="cover-label">
+                    THE CLARITY ISSUE <span>— 2024</span>
+                  </div>
+                  <h1>
+                    Make space
+                    <br />
+                    for <em>good</em>
+                    <br />
+                    ideas.
+                  </h1>
+                  <div className="cover-rule" />
+                  <p className="cover-subtitle">
+                    A field guide to thoughtful work
+                    <br />
+                    and the people who do it.
+                  </p>
+                  <div className="cover-art">
+                    <div className="art-circle" />
+                    <div className="art-arc" />
+                    <div className="art-line" />
+                    <span>01</span>
+                  </div>
+                  <div className="cover-bottom">
+                    <span>PDFLY STUDIO</span>
+                    <span>VOL. 01 &nbsp; · &nbsp; 2024</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="article-layout">
+                  <div className="article-running-head">
+                    <span>PDFLY / JOURNAL</span>
+                    <span>THE CLARITY ISSUE · 2024</span>
+                  </div>
+                  <div className="article-section-tag">
+                    0{page - 1} &nbsp; / &nbsp; FIELD NOTES
+                  </div>
+                  <h1>
+                    The case for
+                    <br />
+                    <em>slowing down.</em>
+                  </h1>
+                  <p className="article-deck">
+                    In a world that asks us to move faster, clarity comes from
+                    knowing when to pause.
+                  </p>
+                  <div className="article-byline">
+                    WORDS BY ELLIS MORGAN &nbsp; · &nbsp; 8 MIN READ
+                  </div>
+                  <div className="article-columns">
+                    <div>
+                      <p className="drop-cap">
+                        We’ve come to believe that the best work happens at
+                        speed. Faster decisions, tighter timelines, more output.
+                        But the most meaningful work rarely begins with urgency.
+                        It begins with a little space.
+                      </p>
+                      <p>
+                        Space to notice what matters. To ask a better question.
+                        To let an idea breathe before we decide what it should
+                        become.
+                      </p>
+                      <h3>Room to think</h3>
+                      <p>
+                        We can create the conditions for clearer thinking. A
+                        calmer desk, a slower morning, a page with nothing on it
+                        yet. Small choices that invite us to pay attention.
+                      </p>
+                    </div>
+                    <div>
+                      <p>
+                        Attention is not a resource to be optimized. It is a
+                        practice, one that asks us to be present with the work
+                        in front of us. When we make room for this kind of
+                        focus, we make room for better ideas.
+                      </p>
+                      <p>
+                        That doesn’t mean doing less for the sake of it. It
+                        means choosing the right things, and giving them the
+                        care they deserve.
+                      </p>
+                      <div className="article-quote">
+                        “Clarity is a quiet kind of progress.”
+                        <span>— A NOTE TO OURSELVES</span>
+                      </div>
+                      <p>
+                        So take the long way around. Leave a margin. Let the
+                        silence do a little work.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="article-footer">
+                    <span>PDFLY STUDIO</span>
+                    <span>{page}</span>
+                  </div>
+                </div>
+              )}
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
