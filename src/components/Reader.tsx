@@ -15,11 +15,12 @@ import {
   Type,
   Underline,
   X,
-  Wrench,
   ZoomIn,
 } from "lucide-react";
 import { useState } from "react";
 import type { AnnotationTool, PdfDocument } from "../types";
+import PdfTools, { type PdfTool } from "./PdfTools";
+import TopToolsMenu from "./TopToolsMenu";
 
 const tools: { name: AnnotationTool; icon: typeof MousePointer2 }[] = [
   { name: "Select", icon: MousePointer2 },
@@ -70,6 +71,7 @@ export default function Reader({
   const [search, setSearch] = useState(false);
   const [term, setTerm] = useState("");
   const [readerMenu, setReaderMenu] = useState(false);
+  const [activeTool, setActiveTool] = useState<PdfTool | null>(null);
   const changePage = (value: number) =>
     setPage(Math.max(1, Math.min(fileDoc.pages, value)));
   return (
@@ -107,9 +109,11 @@ export default function Reader({
           )}
         </div>
         <div className="reader-top-actions">
-          <button className="reader-tools-link" onClick={onTools}>
-            <Wrench size={15} /> <span>PDF Tools</span>
-          </button>
+          <TopToolsMenu
+            reader
+            onOpenTool={setActiveTool}
+            onBrowseAll={onTools}
+          />
           <span className="saved-status">
             <i /> Saved
           </span>
@@ -414,6 +418,9 @@ export default function Reader({
           </div>
         </section>
       </div>
+      {activeTool && (
+        <PdfTools tool={activeTool} onClose={() => setActiveTool(null)} />
+      )}
     </main>
   );
 }

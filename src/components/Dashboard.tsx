@@ -9,11 +9,11 @@ import {
   List,
   Search,
   SlidersHorizontal,
-  Wrench,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import DocumentCard from "./DocumentCard";
 import PdfTools, { type PdfTool } from "./PdfTools";
+import TopToolsMenu from "./TopToolsMenu";
 import ToolCatalog from "./ToolCatalog";
 import type { NavigationItem, PdfDocument } from "../types";
 
@@ -98,14 +98,10 @@ export default function Dashboard({
           <div className="breadcrumbs">
             PDFly <span>/</span> <b>{active}</b>
           </div>
-          <button
-            className={`top-nav-tool ${active === "PDF Tools" ? "active" : ""}`}
-            onClick={() => onNavigate("PDF Tools")}
-            aria-current={active === "PDF Tools" ? "page" : undefined}
-          >
-            <Wrench size={16} />
-            <span>PDF Tools</span>
-          </button>
+          <TopToolsMenu
+            onOpenTool={setActiveTool}
+            onBrowseAll={() => onNavigate("PDF Tools")}
+          />
         </div>
         <div className="header-tools">
           <label className="search-box" hidden={active === "PDF Tools"}>

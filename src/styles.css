@@ -2018,6 +2018,71 @@ input:focus-visible {
   font-weight: 600;
   white-space: nowrap;
 }
+.top-tools-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.top-tools-menu::after {
+  position: absolute;
+  top: 100%;
+  left: -8px;
+  width: calc(100% + 16px);
+  height: 10px;
+  content: "";
+}
+.top-tools-dropdown {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  z-index: 40;
+  display: none;
+  width: 225px;
+  padding: 7px;
+  border: 1px solid #e9e6ee;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 12px 30px #211b2b1c;
+}
+.top-tools-menu:hover .top-tools-dropdown,
+.top-tools-menu:focus-within .top-tools-dropdown,
+.top-tools-menu.menu-open .top-tools-dropdown {
+  display: block;
+}
+.top-tools-dropdown-title {
+  padding: 7px 8px 8px;
+  color: #9a96a2;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+}
+.top-tools-dropdown button {
+  width: 100%;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #514d59;
+  text-align: left;
+  font-size: 11px;
+}
+.top-tools-dropdown button:hover {
+  background: #f5f2fa;
+  color: #6848c1;
+}
+.top-tools-dropdown .browse-tools-link {
+  justify-content: space-between;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid #efedf2;
+  border-radius: 0 0 5px 5px;
+  color: #7052bf;
+  font-weight: 600;
+}
 .top-nav-tool:hover,
 .top-nav-tool.active,
 .reader-tools-link:hover {
@@ -2035,6 +2100,20 @@ input:focus-visible {
   border-color: #514660;
   background: #383047;
   color: #c4b2f4;
+}
+.dark-theme .top-tools-dropdown {
+  border-color: #393541;
+  background: #25222b;
+}
+.dark-theme .top-tools-dropdown button {
+  color: #d4d0db;
+}
+.dark-theme .top-tools-dropdown button:hover {
+  background: #383047;
+  color: #c4b2f4;
+}
+.dark-theme .top-tools-dropdown .browse-tools-link {
+  border-color: #393541;
 }
 @media (max-width: 1000px) {
   .tool-catalog-grid {
@@ -2060,6 +2139,13 @@ input:focus-visible {
     margin-right: 1px;
     border: 0;
     background: transparent;
+  }
+  .top-tools-dropdown {
+    top: calc(100% + 9px);
+  }
+  .reader-tools-menu .top-tools-dropdown {
+    right: 0;
+    left: auto;
   }
   .tool-catalog-heading {
     align-items: stretch;
