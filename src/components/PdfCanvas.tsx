@@ -53,17 +53,8 @@ export default function PdfCanvas({
               240,
               (stage?.clientWidth ?? 720) - 64,
             );
-            const availableHeight = Math.max(
-              320,
-              (stage?.clientHeight ?? 820) - 36,
-            );
             displayScale =
-              Math.min(
-                availableWidth / viewport.width,
-                availableHeight / viewport.height,
-                1.35,
-              ) *
-              (zoom / 100);
+              Math.min(availableWidth / viewport.width, 1) * (zoom / 100);
           }
 
           const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
