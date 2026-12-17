@@ -1,4 +1,5 @@
 import type { PDFPage, TransformationMatrix } from "pdf-lib";
+import { pdfjsAssetOptions } from "./pdfjsOptions";
 
 export async function mergePdfFiles(files: File[]): Promise<Blob> {
   if (files.length < 2)
@@ -73,6 +74,7 @@ export async function convertPdfToWord(file: File): Promise<Blob> {
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   const pdf = await pdfjs.getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
+    ...pdfjsAssetOptions,
   }).promise;
   const paragraphs: Array<InstanceType<typeof docx.Paragraph>> = [];
 

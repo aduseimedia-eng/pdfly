@@ -59,13 +59,13 @@ export default function PdfCanvas({
 
           const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
           const renderViewport = page.getViewport({
-            scale: displayScale * pixelRatio,
+            scale: displayScale,
             rotation: effectiveRotation,
           });
-          const displayWidth = viewport.width * displayScale;
-          const displayHeight = viewport.height * displayScale;
-          canvas.width = Math.ceil(renderViewport.width);
-          canvas.height = Math.ceil(renderViewport.height);
+          const displayWidth = renderViewport.width;
+          const displayHeight = renderViewport.height;
+          canvas.width = Math.ceil(displayWidth * pixelRatio);
+          canvas.height = Math.ceil(displayHeight * pixelRatio);
           canvas.style.width = `${displayWidth}px`;
           canvas.style.height = `${displayHeight}px`;
           setSize({ width: displayWidth, height: displayHeight });
@@ -74,6 +74,10 @@ export default function PdfCanvas({
             canvas,
             canvasContext: context,
             viewport: renderViewport,
+            transform:
+              pixelRatio === 1
+                ? undefined
+                : [pixelRatio, 0, 0, pixelRatio, 0, 0],
           });
           void renderTask.promise.catch((error: unknown) => {
             if (

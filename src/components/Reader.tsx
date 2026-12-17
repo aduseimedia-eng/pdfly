@@ -20,6 +20,7 @@ import {
 import { useEffect, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { AnnotationTool, PdfDocument } from "../types";
+import { pdfjsAssetOptions } from "../lib/pdfjsOptions";
 import PdfCanvas from "./PdfCanvas";
 import PdfTools, { type PdfTool } from "./PdfTools";
 import TopToolsMenu from "./TopToolsMenu";
@@ -109,6 +110,7 @@ export default function Reader({
         pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
         loadingTask = pdfjs.getDocument({
           data: new Uint8Array(await fileDoc.file!.arrayBuffer()),
+          ...pdfjsAssetOptions,
         });
         const loadedPdf = await loadingTask.promise;
         if (cancelled) {
