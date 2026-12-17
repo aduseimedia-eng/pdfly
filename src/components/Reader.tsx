@@ -17,8 +17,10 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { AnnotationTool, PdfDocument } from "../types";
+import PdfCanvas from "./PdfCanvas";
 import PdfTools, { type PdfTool } from "./PdfTools";
 import TopToolsMenu from "./TopToolsMenu";
 
@@ -72,8 +74,69 @@ export default function Reader({
   const [term, setTerm] = useState("");
   const [readerMenu, setReaderMenu] = useState(false);
   const [activeTool, setActiveTool] = useState<PdfTool | null>(null);
+  const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
+  const [pageCount, setPageCount] = useState(fileDoc.pages);
+  const [pdfLoadState, setPdfLoadState] = useState<
+    "loading" | "ready" | "error"
+  >(fileDoc.file ? "loading" : "ready");
+  const [pdfLoadError, setPdfLoadError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    let loadingTask:
+      | {
+          destroy: () => Promise<void>;
+          promise: Promise<PDFDocumentProxy>;
+        }
+      | undefined;
+    setPdfDocument(null);
+    setPageCount(fileDoc.pages);
+    setPage(1);
+    setPdfLoadError("");
+
+    if (!fileDoc.file) {
+      setPdfLoadState("ready");
+      return;
+    }
+
+    setPdfLoadState("loading");
+    const loadPdf = async () => {
+      try {
+        const [pdfjs, worker] = await Promise.all([
+          import("pdfjs-dist"),
+          import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+        ]);
+        if (cancelled) return;
+        pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+        loadingTask = pdfjs.getDocument({
+          data: new Uint8Array(await fileDoc.file!.arrayBuffer()),
+        });
+        const loadedPdf = await loadingTask.promise;
+        if (cancelled) {
+          void loadingTask.destroy();
+          return;
+        }
+        setPdfDocument(loadedPdf);
+        setPageCount(loadedPdf.numPages);
+        setPdfLoadState("ready");
+      } catch (error) {
+        if (cancelled) return;
+        setPdfLoadState("error");
+        setPdfLoadError(
+          error instanceof Error
+            ? error.message
+            : "This PDF could not be opened.",
+        );
+      }
+    };
+    void loadPdf();
+
+    return () => {
+      cancelled = true;
+      if (loadingTask) void loadingTask.destroy();
+    };
+  }, [fileDoc.file, fileDoc.id, fileDoc.pages]);
   const changePage = (value: number) =>
-    setPage(Math.max(1, Math.min(fileDoc.pages, value)));
+    setPage(Math.max(1, Math.min(pageCount, value)));
   return (
     <main className="reader-screen">
       <header className="reader-topbar">
@@ -91,7 +154,7 @@ export default function Reader({
           <div className="reader-filename">
             <strong>{fileDoc.name}</strong>
             <span>
-              {fileDoc.size} <i /> {fileDoc.pages} pages
+              {fileDoc.size} <i /> {pageCount} pages
             </span>
           </div>
           <button
@@ -172,16 +235,16 @@ export default function Reader({
             aria-label="Current page"
             type="number"
             min={1}
-            max={fileDoc.pages}
+            max={pageCount}
             value={page}
             onChange={(e) => changePage(Number(e.target.value) || 1)}
           />
-          <span className="page-total">/ {fileDoc.pages}</span>
+          <span className="page-total">/ {pageCount}</span>
           <button
             className="icon-button"
             onClick={() => changePage(page + 1)}
             aria-label="Next page"
-            disabled={page >= fileDoc.pages}
+            disabled={page >= pageCount}
           >
             <ChevronRight size={17} />
           </button>
@@ -269,22 +332,34 @@ export default function Reader({
         {showThumbs && (
           <aside className="thumbnail-rail">
             <div className="thumb-heading">
-              PAGES <span>{fileDoc.pages}</span>
+              PAGES <span>{pageCount}</span>
             </div>
-            {[1, 2, 3, 4].map((n) => (
+            {Array.from(
+              { length: Math.min(pageCount, 8) },
+              (_, index) => index + 1,
+            ).map((n) => (
               <button
                 key={n}
                 className={`thumbnail-item ${page === n ? "current" : ""}`}
                 onClick={() => changePage(n)}
               >
-                <div className="thumbnail-paper">
-                  <span className="thumb-kicker">
-                    {n === 1 ? "PDFLY JOURNAL" : "SECTION 0" + n}
-                  </span>
-                  <span className="thumb-heading-lines" />
-                  <span className="thumb-body-lines" />
-                  <span className="thumb-mark" />
-                </div>
+                {pdfDocument ? (
+                  <PdfCanvas
+                    key={`${fileDoc.id}-thumb-${n}`}
+                    pdf={pdfDocument}
+                    pageNumber={n}
+                    thumbnail
+                  />
+                ) : (
+                  <div className="thumbnail-paper">
+                    <span className="thumb-kicker">
+                      {n === 1 ? "PDFLY JOURNAL" : "SECTION 0" + n}
+                    </span>
+                    <span className="thumb-heading-lines" />
+                    <span className="thumb-body-lines" />
+                    <span className="thumb-mark" />
+                  </div>
+                )}
                 <span>{n}</span>
               </button>
             ))}
@@ -307,114 +382,144 @@ export default function Reader({
             </button>
           </div>
           <div className="page-stage">
-            <article
-              className="pdf-page"
-              style={{
-                transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
-              }}
-            >
-              {page === 1 ? (
-                <div className="cover-layout">
-                  <div className="mock-brand">
-                    pdfly<span> / JOURNAL</span>
-                  </div>
-                  <div className="cover-label">
-                    THE CLARITY ISSUE <span>— 2024</span>
-                  </div>
-                  <h1>
-                    Make space
-                    <br />
-                    for <em>good</em>
-                    <br />
-                    ideas.
-                  </h1>
-                  <div className="cover-rule" />
-                  <p className="cover-subtitle">
-                    A field guide to thoughtful work
-                    <br />
-                    and the people who do it.
-                  </p>
-                  <div className="cover-art">
-                    <div className="art-circle" />
-                    <div className="art-arc" />
-                    <div className="art-line" />
-                    <span>01</span>
-                  </div>
-                  <div className="cover-bottom">
-                    <span>PDFLY STUDIO</span>
-                    <span>VOL. 01 &nbsp; · &nbsp; 2024</span>
-                  </div>
-                </div>
+            {fileDoc.file ? (
+              pdfDocument ? (
+                <PdfCanvas
+                  key={`${fileDoc.id}-page-${page}-${rotation}`}
+                  pdf={pdfDocument}
+                  pageNumber={page}
+                  zoom={zoom}
+                  rotation={rotation}
+                />
               ) : (
-                <div className="article-layout">
-                  <div className="article-running-head">
-                    <span>PDFLY / JOURNAL</span>
-                    <span>THE CLARITY ISSUE · 2024</span>
-                  </div>
-                  <div className="article-section-tag">
-                    0{page - 1} &nbsp; / &nbsp; FIELD NOTES
-                  </div>
-                  <h1>
-                    The case for
-                    <br />
-                    <em>slowing down.</em>
-                  </h1>
-                  <p className="article-deck">
-                    In a world that asks us to move faster, clarity comes from
-                    knowing when to pause.
-                  </p>
-                  <div className="article-byline">
-                    WORDS BY ELLIS MORGAN &nbsp; · &nbsp; 8 MIN READ
-                  </div>
-                  <div className="article-columns">
-                    <div>
-                      <p className="drop-cap">
-                        We’ve come to believe that the best work happens at
-                        speed. Faster decisions, tighter timelines, more output.
-                        But the most meaningful work rarely begins with urgency.
-                        It begins with a little space.
-                      </p>
-                      <p>
-                        Space to notice what matters. To ask a better question.
-                        To let an idea breathe before we decide what it should
-                        become.
-                      </p>
-                      <h3>Room to think</h3>
-                      <p>
-                        We can create the conditions for clearer thinking. A
-                        calmer desk, a slower morning, a page with nothing on it
-                        yet. Small choices that invite us to pay attention.
-                      </p>
-                    </div>
-                    <div>
-                      <p>
-                        Attention is not a resource to be optimized. It is a
-                        practice, one that asks us to be present with the work
-                        in front of us. When we make room for this kind of
-                        focus, we make room for better ideas.
-                      </p>
-                      <p>
-                        That doesn’t mean doing less for the sake of it. It
-                        means choosing the right things, and giving them the
-                        care they deserve.
-                      </p>
-                      <div className="article-quote">
-                        “Clarity is a quiet kind of progress.”
-                        <span>— A NOTE TO OURSELVES</span>
-                      </div>
-                      <p>
-                        So take the long way around. Leave a margin. Let the
-                        silence do a little work.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="article-footer">
-                    <span>PDFLY STUDIO</span>
-                    <span>{page}</span>
-                  </div>
+                <div className="pdf-load-placeholder" role="status">
+                  {pdfLoadState === "loading" ? (
+                    <>
+                      <span className="spinning-indicator" />
+                      <strong>Opening your PDF…</strong>
+                      <span>Loading the document on this device</span>
+                    </>
+                  ) : pdfLoadState === "error" ? (
+                    <>
+                      <strong>Couldn’t open this PDF</strong>
+                      <span>{pdfLoadError}</span>
+                      <button className="button-secondary" onClick={onBack}>
+                        Back to library
+                      </button>
+                    </>
+                  ) : null}
                 </div>
-              )}
-            </article>
+              )
+            ) : (
+              <article
+                className="pdf-page"
+                style={{
+                  transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
+                }}
+              >
+                {page === 1 ? (
+                  <div className="cover-layout">
+                    <div className="mock-brand">
+                      pdfly<span> / JOURNAL</span>
+                    </div>
+                    <div className="cover-label">
+                      THE CLARITY ISSUE <span>— 2024</span>
+                    </div>
+                    <h1>
+                      Make space
+                      <br />
+                      for <em>good</em>
+                      <br />
+                      ideas.
+                    </h1>
+                    <div className="cover-rule" />
+                    <p className="cover-subtitle">
+                      A field guide to thoughtful work
+                      <br />
+                      and the people who do it.
+                    </p>
+                    <div className="cover-art">
+                      <div className="art-circle" />
+                      <div className="art-arc" />
+                      <div className="art-line" />
+                      <span>01</span>
+                    </div>
+                    <div className="cover-bottom">
+                      <span>PDFLY STUDIO</span>
+                      <span>VOL. 01 &nbsp; · &nbsp; 2024</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="article-layout">
+                    <div className="article-running-head">
+                      <span>PDFLY / JOURNAL</span>
+                      <span>THE CLARITY ISSUE · 2024</span>
+                    </div>
+                    <div className="article-section-tag">
+                      0{page - 1} &nbsp; / &nbsp; FIELD NOTES
+                    </div>
+                    <h1>
+                      The case for
+                      <br />
+                      <em>slowing down.</em>
+                    </h1>
+                    <p className="article-deck">
+                      In a world that asks us to move faster, clarity comes from
+                      knowing when to pause.
+                    </p>
+                    <div className="article-byline">
+                      WORDS BY ELLIS MORGAN &nbsp; · &nbsp; 8 MIN READ
+                    </div>
+                    <div className="article-columns">
+                      <div>
+                        <p className="drop-cap">
+                          We’ve come to believe that the best work happens at
+                          speed. Faster decisions, tighter timelines, more
+                          output. But the most meaningful work rarely begins
+                          with urgency. It begins with a little space.
+                        </p>
+                        <p>
+                          Space to notice what matters. To ask a better
+                          question. To let an idea breathe before we decide what
+                          it should become.
+                        </p>
+                        <h3>Room to think</h3>
+                        <p>
+                          We can create the conditions for clearer thinking. A
+                          calmer desk, a slower morning, a page with nothing on
+                          it yet. Small choices that invite us to pay attention.
+                        </p>
+                      </div>
+                      <div>
+                        <p>
+                          Attention is not a resource to be optimized. It is a
+                          practice, one that asks us to be present with the work
+                          in front of us. When we make room for this kind of
+                          focus, we make room for better ideas.
+                        </p>
+                        <p>
+                          That doesn’t mean doing less for the sake of it. It
+                          means choosing the right things, and giving them the
+                          care they deserve.
+                        </p>
+                        <div className="article-quote">
+                          “Clarity is a quiet kind of progress.”
+                          <span>— A NOTE TO OURSELVES</span>
+                        </div>
+                        <p>
+                          So take the long way around. Leave a margin. Let the
+                          silence do a little work.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="article-footer">
+                      <span>PDFLY STUDIO</span>
+                      <span>{page}</span>
+                    </div>
+                  </div>
+                )}
+              </article>
+            )}
           </div>
         </section>
       </div>

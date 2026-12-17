@@ -1,13 +1,63 @@
+import type { PDFPage, TransformationMatrix } from "pdf-lib";
+
 export async function mergePdfFiles(files: File[]): Promise<Blob> {
   if (files.length < 2)
     throw new Error("Choose at least two PDF files to merge.");
 
   const { PDFDocument } = await import("pdf-lib");
   const merged = await PDFDocument.create();
+  const sources: PDFPage[][] = [];
+  let canvasWidth = 0;
+  let canvasHeight = 0;
+
   for (const file of files) {
     const source = await PDFDocument.load(await file.arrayBuffer());
-    const pages = await merged.copyPages(source, source.getPageIndices());
-    pages.forEach((page) => merged.addPage(page));
+    const pages = source.getPages();
+    for (const page of pages) {
+      const { width, height } = page.getSize();
+      const rotation = ((page.getRotation().angle % 360) + 360) % 360;
+      const quarterTurn = rotation === 90 || rotation === 270;
+      canvasWidth = Math.max(canvasWidth, quarterTurn ? height : width);
+      canvasHeight = Math.max(canvasHeight, quarterTurn ? width : height);
+    }
+    sources.push(pages);
+  }
+
+  for (const pages of sources) {
+    for (const sourcePage of pages) {
+      const { width: sourceWidth, height: sourceHeight } = sourcePage.getSize();
+      const rotation = ((sourcePage.getRotation().angle % 360) + 360) % 360;
+      const quarterTurn = rotation === 90 || rotation === 270;
+      const visibleWidth = quarterTurn ? sourceHeight : sourceWidth;
+      const visibleHeight = quarterTurn ? sourceWidth : sourceHeight;
+      const transform: TransformationMatrix | undefined =
+        rotation === 90
+          ? [0, -1, 1, 0, 0, sourceWidth]
+          : rotation === 180
+            ? [-1, 0, 0, -1, sourceWidth, sourceHeight]
+            : rotation === 270
+              ? [0, 1, -1, 0, sourceHeight, 0]
+              : undefined;
+      const outputPage = merged.addPage([canvasWidth, canvasHeight]);
+      if (!sourcePage.node.normalizedEntries().Contents) continue;
+      const embeddedPage = await merged.embedPage(
+        sourcePage,
+        undefined,
+        transform,
+      );
+      const scale = Math.min(
+        canvasWidth / visibleWidth,
+        canvasHeight / visibleHeight,
+      );
+      const width = visibleWidth * scale;
+      const height = visibleHeight * scale;
+      outputPage.drawPage(embeddedPage, {
+        x: (canvasWidth - width) / 2,
+        y: (canvasHeight - height) / 2,
+        width,
+        height,
+      });
+    }
   }
 
   const bytes = await merged.save();

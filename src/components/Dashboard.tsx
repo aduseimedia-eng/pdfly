@@ -147,7 +147,10 @@ export default function Dashboard({
             type="file"
             accept="application/pdf,.pdf"
             hidden
-            onChange={(e) => acceptFile(e.target.files?.[0])}
+            onChange={(e) => {
+              acceptFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
           />
         </section>
         {active === "Home" && (
