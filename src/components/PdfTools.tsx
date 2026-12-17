@@ -41,6 +41,11 @@ export default function PdfTools({
   const [signatureText, setSignatureText] = useState("");
   const [signatureDrawn, setSignatureDrawn] = useState(false);
   const [pageNumber, setPageNumber] = useState(initialPage);
+  const [preview, setPreview] = useState<{
+    blob: Blob;
+    filename: string;
+    url: string;
+  } | null>(null);
   const [placement, setPlacement] = useState<"left" | "center" | "right">(
     "center",
   );
@@ -55,6 +60,13 @@ export default function PdfTools({
     if (initialFile) setFiles([initialFile]);
     setPageNumber(initialPage);
   }, [initialFile, initialPage]);
+
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview.url);
+    },
+    [preview],
+  );
 
   const getSignaturePoint = (event: PointerEvent<HTMLCanvasElement>) => {
     const canvas = signatureRef.current;
@@ -143,7 +155,11 @@ export default function PdfTools({
     try {
       if (isMerge) {
         const blob = await mergePdfFiles(files);
-        downloadBlob(blob, "pdfly-merged.pdf");
+        setPreview({
+          blob,
+          filename: "pdfly-merged.pdf",
+          url: URL.createObjectURL(blob),
+        });
       } else if (isSign) {
         const canvas = signatureRef.current;
         const drawnSignature =
@@ -162,7 +178,11 @@ export default function PdfTools({
           drawnSignature,
         );
         const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
-        downloadBlob(blob, `${filename}-signed.pdf`);
+        setPreview({
+          blob,
+          filename: `${filename}-signed.pdf`,
+          url: URL.createObjectURL(blob),
+        });
       } else {
         const blob = await convertPdfToWord(files[0]);
         const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
@@ -445,13 +465,66 @@ export default function PdfTools({
             {working
               ? "Processing..."
               : isMerge
-                ? "Merge PDFs"
+                ? "Preview merged PDF"
                 : isSign
-                  ? "Sign and download"
+                  ? "Preview signed PDF"
                   : "Convert to Word"}
           </button>
         </footer>
       </section>
+      {preview && (
+        <div
+          className="pdf-preview-backdrop"
+          onMouseDown={() => setPreview(null)}
+        >
+          <section
+            className="pdf-preview-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pdf-preview-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header className="pdf-preview-header">
+              <div>
+                <h2 id="pdf-preview-title">
+                  {isSign ? "Signed PDF preview" : "Merged PDF preview"}
+                </h2>
+                <span>{preview.filename}</span>
+              </div>
+              <button
+                className="icon-button"
+                aria-label="Back to editing"
+                onClick={() => setPreview(null)}
+              >
+                <X size={18} />
+              </button>
+            </header>
+            <iframe
+              className="pdf-preview-frame"
+              src={preview.url}
+              title={`${preview.filename} preview`}
+            />
+            <footer className="pdf-preview-footer">
+              <button
+                className="button-secondary"
+                onClick={() => setPreview(null)}
+              >
+                Back to editing
+              </button>
+              <button
+                className="button-primary"
+                onClick={() => {
+                  downloadBlob(preview.blob, preview.filename);
+                  setPreview(null);
+                  setComplete(true);
+                }}
+              >
+                <FileUp size={16} /> Download PDF
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
