@@ -4,6 +4,7 @@ import {
   Combine,
   FileType2,
   Signature,
+  Trash2,
   Wrench,
 } from "lucide-react";
 import type { PdfTool } from "./PdfTools";
@@ -60,6 +61,10 @@ export default function TopToolsMenu({
         <button role="menuitem" onClick={() => chooseTool("sign")}>
           <Signature size={16} />
           <span>Sign PDF</span>
+        </button>
+        <button role="menuitem" onClick={() => chooseTool("remove")}>
+          <Trash2 size={16} />
+          <span>Remove page</span>
         </button>
         <button
           className="browse-tools-link"

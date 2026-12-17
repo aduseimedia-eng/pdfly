@@ -182,9 +182,10 @@ const tools: ToolEntry[] = [
   {
     id: "organize",
     name: "Organize PDF",
-    description: "Reorder, remove, or add pages to a document.",
+    description: "Remove a page and preview a new PDF copy.",
     category: "Organize PDF",
     icon: Grid2X2,
+    available: "remove",
   },
   {
     id: "pdf-a",

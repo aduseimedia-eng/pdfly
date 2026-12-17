@@ -15,10 +15,11 @@ import {
   convertPdfToWord,
   downloadBlob,
   mergePdfFiles,
+  removePdfPage,
   signPdf,
 } from "../lib/pdfTools";
 
-export type PdfTool = "merge" | "word" | "sign";
+export type PdfTool = "merge" | "word" | "sign" | "remove";
 
 type Props = {
   tool: PdfTool;
@@ -54,6 +55,7 @@ export default function PdfTools({
   const drawingRef = useRef(false);
   const isMerge = tool === "merge";
   const isSign = tool === "sign";
+  const isRemove = tool === "remove";
   const isWord = tool === "word";
 
   useEffect(() => {
@@ -146,7 +148,8 @@ export default function PdfTools({
       !files.length ||
       (isMerge && files.length < 2) ||
       (isSign && signatureMode === "type" && !signatureText.trim()) ||
-      (isSign && signatureMode === "draw" && !signatureDrawn)
+      (isSign && signatureMode === "draw" && !signatureDrawn) ||
+      (isRemove && pageNumber < 1)
     )
       return;
     setWorking(true);
@@ -183,12 +186,20 @@ export default function PdfTools({
           filename: `${filename}-signed.pdf`,
           url: URL.createObjectURL(blob),
         });
+      } else if (isRemove) {
+        const blob = await removePdfPage(files[0], pageNumber);
+        const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
+        setPreview({
+          blob,
+          filename: `${filename}-edited.pdf`,
+          url: URL.createObjectURL(blob),
+        });
       } else {
         const blob = await convertPdfToWord(files[0]);
         const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
         downloadBlob(blob, `${filename}.docx`);
+        setComplete(true);
       }
-      setComplete(true);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -216,20 +227,30 @@ export default function PdfTools({
                 <Combine size={19} />
               ) : isSign ? (
                 <Signature size={19} />
+              ) : isRemove ? (
+                <Trash2 size={19} />
               ) : (
                 <FileType2 size={19} />
               )}
             </div>
             <div>
               <h2 id="tool-title">
-                {isMerge ? "Merge PDFs" : isSign ? "Sign PDF" : "PDF to Word"}
+                {isMerge
+                  ? "Merge PDFs"
+                  : isSign
+                    ? "Sign PDF"
+                    : isRemove
+                      ? "Remove a page"
+                      : "PDF to Word"}
               </h2>
               <p>
                 {isMerge
                   ? "Combine files in the order you choose."
                   : isSign
                     ? "Add a signature to a page and save a signed copy."
-                    : "Turn the text in a PDF into an editable Word document."}
+                    : isRemove
+                      ? "Choose a page to remove, then preview the edited PDF."
+                      : "Turn the text in a PDF into an editable Word document."}
               </p>
             </div>
           </div>
@@ -428,6 +449,26 @@ export default function PdfTools({
             </div>
           )}
 
+          {isRemove && files.length > 0 && (
+            <div className="sign-options remove-page-options">
+              <label className="remove-page-field">
+                <span>Page to remove</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={pageNumber}
+                  onChange={(event) =>
+                    setPageNumber(Math.max(1, Number(event.target.value) || 1))
+                  }
+                />
+              </label>
+              <p className="tool-hint">
+                The original stays unchanged. PDFly will create a new copy for
+                preview.
+              </p>
+            </div>
+          )}
+
           {error && (
             <p className="tool-message tool-error" role="alert">
               {error}
@@ -449,7 +490,8 @@ export default function PdfTools({
               !files.length ||
               (isMerge && files.length < 2) ||
               (isSign && signatureMode === "draw" && !signatureDrawn) ||
-              (isSign && signatureMode === "type" && !signatureText.trim())
+              (isSign && signatureMode === "type" && !signatureText.trim()) ||
+              (isRemove && pageNumber < 1)
             }
             onClick={runTool}
           >
@@ -468,14 +510,19 @@ export default function PdfTools({
                 ? "Preview merged PDF"
                 : isSign
                   ? "Preview signed PDF"
-                  : "Convert to Word"}
+                  : isRemove
+                    ? "Preview edited PDF"
+                    : "Convert to Word"}
           </button>
         </footer>
       </section>
       {preview && (
         <div
           className="pdf-preview-backdrop"
-          onMouseDown={() => setPreview(null)}
+          onMouseDown={(event) => {
+            event.stopPropagation();
+            setPreview(null);
+          }}
         >
           <section
             className="pdf-preview-panel"
@@ -487,7 +534,11 @@ export default function PdfTools({
             <header className="pdf-preview-header">
               <div>
                 <h2 id="pdf-preview-title">
-                  {isSign ? "Signed PDF preview" : "Merged PDF preview"}
+                  {isSign
+                    ? "Signed PDF preview"
+                    : isRemove
+                      ? "Edited PDF preview"
+                      : "Merged PDF preview"}
                 </h2>
                 <span>{preview.filename}</span>
               </div>

@@ -12,6 +12,7 @@ import {
   Printer,
   RotateCw,
   Search,
+  Trash2,
   Type,
   Underline,
   X,
@@ -251,6 +252,16 @@ export default function Reader({
             <ChevronRight size={17} />
           </button>
         </div>
+        {fileDoc.file && (
+          <button
+            className="tool-text-button reader-remove-page"
+            onClick={() => setActiveTool("remove")}
+            title="Remove the current page"
+          >
+            <Trash2 size={15} />
+            <span>Remove page</span>
+          </button>
+        )}
         <span className="toolbar-spacer" />
         <div className="annotation-tools">
           {tools.map(({ name, icon: Icon }, i) => (

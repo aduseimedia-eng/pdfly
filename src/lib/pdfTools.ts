@@ -65,6 +65,25 @@ export async function mergePdfFiles(files: File[]): Promise<Blob> {
   return new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
 }
 
+export async function removePdfPage(
+  file: File,
+  pageNumber: number,
+): Promise<Blob> {
+  const { PDFDocument } = await import("pdf-lib");
+  const pdf = await PDFDocument.load(await file.arrayBuffer());
+  const pageCount = pdf.getPageCount();
+  if (pageCount <= 1) {
+    throw new Error("A PDF must keep at least one page.");
+  }
+  if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > pageCount) {
+    throw new Error(`Choose a page between 1 and ${pageCount}.`);
+  }
+
+  pdf.removePage(pageNumber - 1);
+  const bytes = await pdf.save();
+  return new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
+}
+
 export async function convertPdfToWord(file: File): Promise<Blob> {
   const [docx, pdfjs, worker] = await Promise.all([
     import("docx"),
