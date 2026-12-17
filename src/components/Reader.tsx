@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Download,
   Expand,
+  Files,
   Highlighter,
   Minus,
   MousePointer2,
@@ -253,14 +254,24 @@ export default function Reader({
           </button>
         </div>
         {fileDoc.file && (
-          <button
-            className="tool-text-button reader-remove-page"
-            onClick={() => setActiveTool("remove")}
-            title="Remove the current page"
-          >
-            <Trash2 size={15} />
-            <span>Remove page</span>
-          </button>
+          <>
+            <button
+              className="tool-text-button reader-remove-page"
+              onClick={() => setActiveTool("remove")}
+              title="Remove the current page"
+            >
+              <Trash2 size={15} />
+              <span>Remove page</span>
+            </button>
+            <button
+              className="tool-text-button reader-organize-pages"
+              onClick={() => setActiveTool("organize")}
+              title="Add or rearrange pages"
+            >
+              <Files size={15} />
+              <span>Organize</span>
+            </button>
+          </>
         )}
         <span className="toolbar-spacer" />
         <div className="annotation-tools">

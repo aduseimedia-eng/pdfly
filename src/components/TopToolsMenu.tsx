@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   ArrowUpRight,
   Combine,
+  Files,
   FileType2,
   Signature,
   Trash2,
@@ -65,6 +66,10 @@ export default function TopToolsMenu({
         <button role="menuitem" onClick={() => chooseTool("remove")}>
           <Trash2 size={16} />
           <span>Remove page</span>
+        </button>
+        <button role="menuitem" onClick={() => chooseTool("organize")}>
+          <Files size={16} />
+          <span>Organize PDF</span>
         </button>
         <button
           className="browse-tools-link"

@@ -6,6 +6,7 @@ import {
   Combine,
   FileType2,
   FileUp,
+  Files,
   LoaderCircle,
   Signature,
   Trash2,
@@ -15,11 +16,14 @@ import {
   convertPdfToWord,
   downloadBlob,
   mergePdfFiles,
+  organizePdfPages,
   removePdfPage,
   signPdf,
 } from "../lib/pdfTools";
 
-export type PdfTool = "merge" | "word" | "sign" | "remove";
+export type PdfTool = "merge" | "word" | "sign" | "remove" | "organize";
+
+type ArrangedPage = { id: string; file: File; pageNumber: number };
 
 type Props = {
   tool: PdfTool;
@@ -35,6 +39,8 @@ export default function PdfTools({
   initialPage = 1,
 }: Props) {
   const [files, setFiles] = useState<File[]>([]);
+  const [arrangedPages, setArrangedPages] = useState<ArrangedPage[]>([]);
+  const [draggedPage, setDraggedPage] = useState<number | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [complete, setComplete] = useState(false);
@@ -56,12 +62,51 @@ export default function PdfTools({
   const isMerge = tool === "merge";
   const isSign = tool === "sign";
   const isRemove = tool === "remove";
+  const isOrganize = tool === "organize";
   const isWord = tool === "word";
 
+  const appendOrganizeFiles = async (pdfs: File[], replace = false) => {
+    setWorking(true);
+    setError("");
+    try {
+      const { PDFDocument } = await import("pdf-lib");
+      const pages: ArrangedPage[] = [];
+      for (const file of pdfs) {
+        const pdf = await PDFDocument.load(await file.arrayBuffer());
+        for (let index = 0; index < pdf.getPageCount(); index += 1) {
+          pages.push({
+            id: crypto.randomUUID(),
+            file,
+            pageNumber: index + 1,
+          });
+        }
+      }
+      setFiles((current) => (replace ? pdfs : [...current, ...pdfs]));
+      setArrangedPages((current) =>
+        replace ? pages : [...current, ...pages],
+      );
+      setComplete(false);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not read the selected PDF pages.",
+      );
+    } finally {
+      setWorking(false);
+    }
+  };
+
   useEffect(() => {
-    if (initialFile) setFiles([initialFile]);
+    if (initialFile) {
+      if (isOrganize) {
+        void appendOrganizeFiles([initialFile], true);
+      } else {
+        setFiles([initialFile]);
+      }
+    }
     setPageNumber(initialPage);
-  }, [initialFile, initialPage]);
+  }, [initialFile, initialPage, isOrganize]);
 
   useEffect(
     () => () => {
@@ -130,7 +175,21 @@ export default function PdfTools({
       setError("Choose a PDF file to continue.");
       return;
     }
+    if (isOrganize) {
+      void appendOrganizeFiles(pdfs);
+      return;
+    }
     setFiles((current) => (isMerge ? [...current, ...pdfs] : [pdfs[0]]));
+  };
+
+  const movePage = (from: number, to: number) => {
+    if (to < 0 || to >= arrangedPages.length) return;
+    setArrangedPages((current) => {
+      const next = [...current];
+      const [page] = next.splice(from, 1);
+      next.splice(to, 0, page);
+      return next;
+    });
   };
 
   const moveFile = (index: number, direction: -1 | 1) => {
@@ -147,6 +206,7 @@ export default function PdfTools({
     if (
       !files.length ||
       (isMerge && files.length < 2) ||
+      (isOrganize && !arrangedPages.length) ||
       (isSign && signatureMode === "type" && !signatureText.trim()) ||
       (isSign && signatureMode === "draw" && !signatureDrawn) ||
       (isRemove && pageNumber < 1)
@@ -161,6 +221,14 @@ export default function PdfTools({
         setPreview({
           blob,
           filename: "pdfly-merged.pdf",
+          url: URL.createObjectURL(blob),
+        });
+      } else if (isOrganize) {
+        const blob = await organizePdfPages(arrangedPages);
+        const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
+        setPreview({
+          blob,
+          filename: `${filename}-organized.pdf`,
           url: URL.createObjectURL(blob),
         });
       } else if (isSign) {
@@ -229,6 +297,8 @@ export default function PdfTools({
                 <Signature size={19} />
               ) : isRemove ? (
                 <Trash2 size={19} />
+              ) : isOrganize ? (
+                <Files size={19} />
               ) : (
                 <FileType2 size={19} />
               )}
@@ -241,7 +311,9 @@ export default function PdfTools({
                     ? "Sign PDF"
                     : isRemove
                       ? "Remove a page"
-                      : "PDF to Word"}
+                      : isOrganize
+                        ? "Organize PDF"
+                        : "PDF to Word"}
               </h2>
               <p>
                 {isMerge
@@ -250,7 +322,9 @@ export default function PdfTools({
                     ? "Add a signature to a page and save a signed copy."
                     : isRemove
                       ? "Choose a page to remove, then preview the edited PDF."
-                      : "Turn the text in a PDF into an editable Word document."}
+                      : isOrganize
+                        ? "Add PDFs, arrange or remove pages, then preview the result."
+                        : "Turn the text in a PDF into an editable Word document."}
               </p>
             </div>
           </div>
@@ -264,7 +338,7 @@ export default function PdfTools({
             ref={inputRef}
             type="file"
             accept="application/pdf,.pdf"
-            multiple={isMerge}
+            multiple={isMerge || isOrganize}
             hidden
             onChange={(event) => {
               addFiles(event.target.files);
@@ -289,7 +363,9 @@ export default function PdfTools({
             <span>
               {isMerge
                 ? "Select two or more files, or drop them here"
-                : "Select one file, or drop it here"}
+                : isOrganize
+                  ? "Select PDF documents to add their pages"
+                  : "Select one file, or drop it here"}
             </span>
           </button>
           {isWord && (
@@ -299,7 +375,7 @@ export default function PdfTools({
             </p>
           )}
 
-          {files.length > 0 && (
+          {files.length > 0 && !isOrganize && (
             <div className="tool-file-list">
               <div className="tool-file-list-heading">
                 <span>
@@ -359,6 +435,81 @@ export default function PdfTools({
                 </div>
               ))}
             </div>
+          )}
+
+          {isOrganize && arrangedPages.length > 0 && (
+            <div className="organize-pages">
+              <div className="tool-file-list-heading">
+                <span>PAGE ORDER Â· {arrangedPages.length}</span>
+                <span>Drag pages or use arrows to arrange</span>
+              </div>
+              <div className="organize-page-list">
+                {arrangedPages.map((page, index) => (
+                  <div
+                    className={`organize-page-row ${
+                      draggedPage === index ? "dragging" : ""
+                    }`}
+                    key={page.id}
+                    draggable
+                    onDragStart={(event) => {
+                      setDraggedPage(index);
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", String(index));
+                    }}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const from = Number(event.dataTransfer.getData("text/plain"));
+                      if (Number.isInteger(from)) movePage(from, index);
+                      setDraggedPage(null);
+                    }}
+                    onDragEnd={() => setDraggedPage(null)}
+                  >
+                    <span className="tool-file-number">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <div className="organize-page-copy">
+                      <strong title={page.file.name}>{page.file.name}</strong>
+                      <span>Page {page.pageNumber}</span>
+                    </div>
+                    <div className="tool-file-actions">
+                      <button
+                        className="icon-button"
+                        aria-label={`Move page ${index + 1} up`}
+                        disabled={index === 0}
+                        onClick={() => movePage(index, index - 1)}
+                      >
+                        <ArrowUp size={15} />
+                      </button>
+                      <button
+                        className="icon-button"
+                        aria-label={`Move page ${index + 1} down`}
+                        disabled={index === arrangedPages.length - 1}
+                        onClick={() => movePage(index, index + 1)}
+                      >
+                        <ArrowDown size={15} />
+                      </button>
+                      <button
+                        className="icon-button remove-file"
+                        aria-label={`Remove page ${index + 1}`}
+                        onClick={() =>
+                          setArrangedPages((current) =>
+                            current.filter((_, pageIndex) => pageIndex !== index),
+                          )
+                        }
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {isOrganize && working && (
+            <p className="tool-message" role="status">
+              Preparing PDF pages...
+            </p>
           )}
 
           {isSign && files.length > 0 && (
@@ -489,6 +640,7 @@ export default function PdfTools({
               working ||
               !files.length ||
               (isMerge && files.length < 2) ||
+              (isOrganize && arrangedPages.length === 0) ||
               (isSign && signatureMode === "draw" && !signatureDrawn) ||
               (isSign && signatureMode === "type" && !signatureText.trim()) ||
               (isRemove && pageNumber < 1)
@@ -501,6 +653,8 @@ export default function PdfTools({
               <Combine size={16} />
             ) : isSign ? (
               <Signature size={16} />
+            ) : isOrganize ? (
+              <Files size={16} />
             ) : (
               <FileType2 size={16} />
             )}
@@ -512,7 +666,9 @@ export default function PdfTools({
                   ? "Preview signed PDF"
                   : isRemove
                     ? "Preview edited PDF"
-                    : "Convert to Word"}
+                    : isOrganize
+                      ? "Preview organized PDF"
+                      : "Convert to Word"}
           </button>
         </footer>
       </section>
@@ -538,7 +694,9 @@ export default function PdfTools({
                     ? "Signed PDF preview"
                     : isRemove
                       ? "Edited PDF preview"
-                      : "Merged PDF preview"}
+                      : isOrganize
+                        ? "Organized PDF preview"
+                        : "Merged PDF preview"}
                 </h2>
                 <span>{preview.filename}</span>
               </div>

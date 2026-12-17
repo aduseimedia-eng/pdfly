@@ -84,6 +84,33 @@ export async function removePdfPage(
   return new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
 }
 
+export async function organizePdfPages(
+  pages: Array<{ file: File; pageNumber: number }>,
+): Promise<Blob> {
+  if (!pages.length) throw new Error("Add at least one page to continue.");
+
+  const { PDFDocument } = await import("pdf-lib");
+  const output = await PDFDocument.create();
+  const sources = new Map<File, Awaited<ReturnType<typeof PDFDocument.load>>>();
+
+  for (const item of pages) {
+    let source = sources.get(item.file);
+    if (!source) {
+      source = await PDFDocument.load(await item.file.arrayBuffer());
+      sources.set(item.file, source);
+    }
+    const sourcePageIndex = item.pageNumber - 1;
+    if (sourcePageIndex < 0 || sourcePageIndex >= source.getPageCount()) {
+      throw new Error(`Page ${item.pageNumber} does not exist in ${item.file.name}.`);
+    }
+    const [page] = await output.copyPages(source, [sourcePageIndex]);
+    output.addPage(page);
+  }
+
+  const bytes = await output.save();
+  return new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
+}
+
 export async function convertPdfToWord(file: File): Promise<Blob> {
   const [docx, pdfjs, worker] = await Promise.all([
     import("docx"),
