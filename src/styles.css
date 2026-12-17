@@ -2688,6 +2688,129 @@ input:focus-visible {
   color: #8e8a96;
   font-size: 10px;
 }
+.sign-options {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #efedf2;
+}
+.sign-control-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+}
+.sign-control-row label,
+.typed-signature-field {
+  display: grid;
+  gap: 6px;
+  color: #777480;
+  font-size: 10px;
+}
+.sign-control-row input,
+.sign-control-row select,
+.typed-signature-field input {
+  width: 100%;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid #e8e5ed;
+  border-radius: 5px;
+  background: #fff;
+  color: #383540;
+  font-size: 11px;
+}
+.signature-mode-switch {
+  display: inline-flex;
+  gap: 3px;
+  margin: 15px 0 9px;
+  padding: 3px;
+  border-radius: 6px;
+  background: #f3f1f6;
+}
+.signature-mode-switch button {
+  min-height: 27px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #777480;
+  font-size: 10px;
+}
+.signature-mode-switch button.selected {
+  background: white;
+  color: #6748c2;
+  box-shadow: 0 1px 3px #24202a12;
+}
+.signature-pad-wrap {
+  border: 1px solid #e8e5ed;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+.signature-pad {
+  width: 100%;
+  height: 118px;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+.signature-pad-caption {
+  min-height: 29px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px;
+  border-top: 1px solid #f0eef3;
+  color: #9a96a2;
+  font-size: 9px;
+}
+.signature-pad-caption button {
+  border: 0;
+  background: transparent;
+  color: #7052bf;
+  font-size: 9px;
+}
+.signature-pad-caption button:disabled {
+  color: #b7b3be;
+  cursor: default;
+}
+.typed-signature-field {
+  position: relative;
+}
+.typed-signature-preview {
+  padding: 10px 0 4px;
+  color: #282536;
+  font:
+    italic 30px/1.1 "Brush Script MT",
+    "Segoe Script",
+    cursive;
+}
+.dark-theme .sign-options {
+  border-color: #393541;
+}
+.dark-theme .sign-control-row label,
+.dark-theme .typed-signature-field {
+  color: #b9b4c1;
+}
+.dark-theme .sign-control-row input,
+.dark-theme .sign-control-row select,
+.dark-theme .typed-signature-field input,
+.dark-theme .signature-pad-wrap {
+  border-color: #494451;
+  background: #211f27;
+  color: #e7e4ed;
+}
+.dark-theme .signature-mode-switch {
+  background: #211f27;
+}
+.dark-theme .signature-mode-switch button.selected {
+  background: #383047;
+  color: #c4b2f4;
+}
+.dark-theme .signature-pad-caption {
+  border-color: #393541;
+}
+.dark-theme .typed-signature-preview {
+  color: #e7e4ed;
+}
 .tool-modal-footer .button-primary:disabled {
   cursor: not-allowed;
   opacity: 0.48;

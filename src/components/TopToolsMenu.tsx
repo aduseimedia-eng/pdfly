@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { ArrowUpRight, Combine, FileType2, Wrench } from "lucide-react";
+import {
+  ArrowUpRight,
+  Combine,
+  FileType2,
+  Signature,
+  Wrench,
+} from "lucide-react";
 import type { PdfTool } from "./PdfTools";
 
 type Props = {
@@ -50,6 +56,10 @@ export default function TopToolsMenu({
         <button role="menuitem" onClick={() => chooseTool("word")}>
           <FileType2 size={16} />
           <span>PDF to Word</span>
+        </button>
+        <button role="menuitem" onClick={() => chooseTool("sign")}>
+          <Signature size={16} />
+          <span>Sign PDF</span>
         </button>
         <button
           className="browse-tools-link"

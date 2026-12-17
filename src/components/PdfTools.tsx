@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -7,22 +7,101 @@ import {
   FileType2,
   FileUp,
   LoaderCircle,
+  Signature,
   Trash2,
   X,
 } from "lucide-react";
-import { convertPdfToWord, downloadBlob, mergePdfFiles } from "../lib/pdfTools";
+import {
+  convertPdfToWord,
+  downloadBlob,
+  mergePdfFiles,
+  signPdf,
+} from "../lib/pdfTools";
 
-export type PdfTool = "merge" | "word";
+export type PdfTool = "merge" | "word" | "sign";
 
-type Props = { tool: PdfTool; onClose: () => void };
+type Props = {
+  tool: PdfTool;
+  onClose: () => void;
+  initialFile?: File;
+  initialPage?: number;
+};
 
-export default function PdfTools({ tool, onClose }: Props) {
+export default function PdfTools({
+  tool,
+  onClose,
+  initialFile,
+  initialPage = 1,
+}: Props) {
   const [files, setFiles] = useState<File[]>([]);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [complete, setComplete] = useState(false);
+  const [signatureMode, setSignatureMode] = useState<"draw" | "type">("draw");
+  const [signatureText, setSignatureText] = useState("");
+  const [signatureDrawn, setSignatureDrawn] = useState(false);
+  const [pageNumber, setPageNumber] = useState(initialPage);
+  const [placement, setPlacement] = useState<"left" | "center" | "right">(
+    "center",
+  );
   const inputRef = useRef<HTMLInputElement>(null);
+  const signatureRef = useRef<HTMLCanvasElement>(null);
+  const drawingRef = useRef(false);
   const isMerge = tool === "merge";
+  const isSign = tool === "sign";
+  const isWord = tool === "word";
+
+  useEffect(() => {
+    if (initialFile) setFiles([initialFile]);
+    setPageNumber(initialPage);
+  }, [initialFile, initialPage]);
+
+  const getSignaturePoint = (event: PointerEvent<HTMLCanvasElement>) => {
+    const canvas = signatureRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((event.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+
+  const startDrawing = (event: PointerEvent<HTMLCanvasElement>) => {
+    event.preventDefault();
+    const canvas = signatureRef.current;
+    const point = getSignaturePoint(event);
+    const context = canvas?.getContext("2d");
+    if (!canvas || !point || !context) return;
+    canvas.setPointerCapture(event.pointerId);
+    context.strokeStyle = "#282536";
+    context.lineWidth = 3;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.beginPath();
+    context.moveTo(point.x, point.y);
+    drawingRef.current = true;
+  };
+
+  const drawSignature = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingRef.current) return;
+    const point = getSignaturePoint(event);
+    const context = signatureRef.current?.getContext("2d");
+    if (!point || !context) return;
+    context.lineTo(point.x, point.y);
+    context.stroke();
+    setSignatureDrawn(true);
+  };
+
+  const stopDrawing = () => {
+    drawingRef.current = false;
+  };
+
+  const clearSignature = () => {
+    const canvas = signatureRef.current;
+    const context = canvas?.getContext("2d");
+    if (canvas && context) context.clearRect(0, 0, canvas.width, canvas.height);
+    setSignatureDrawn(false);
+  };
 
   const addFiles = (selected: FileList | null) => {
     if (!selected) return;
@@ -51,7 +130,13 @@ export default function PdfTools({ tool, onClose }: Props) {
   };
 
   const runTool = async () => {
-    if (!files.length || (isMerge && files.length < 2)) return;
+    if (
+      !files.length ||
+      (isMerge && files.length < 2) ||
+      (isSign && signatureMode === "type" && !signatureText.trim()) ||
+      (isSign && signatureMode === "draw" && !signatureDrawn)
+    )
+      return;
     setWorking(true);
     setError("");
     setComplete(false);
@@ -59,6 +144,25 @@ export default function PdfTools({ tool, onClose }: Props) {
       if (isMerge) {
         const blob = await mergePdfFiles(files);
         downloadBlob(blob, "pdfly-merged.pdf");
+      } else if (isSign) {
+        const canvas = signatureRef.current;
+        const drawnSignature =
+          signatureMode === "draw" && canvas && signatureDrawn
+            ? new Uint8Array(
+                await (
+                  await fetch(canvas.toDataURL("image/png"))
+                ).arrayBuffer(),
+              )
+            : undefined;
+        const blob = await signPdf(
+          files[0],
+          pageNumber,
+          placement,
+          signatureText,
+          drawnSignature,
+        );
+        const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
+        downloadBlob(blob, `${filename}-signed.pdf`);
       } else {
         const blob = await convertPdfToWord(files[0]);
         const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
@@ -88,14 +192,24 @@ export default function PdfTools({ tool, onClose }: Props) {
         <header className="tool-modal-header">
           <div className="tool-modal-heading">
             <div className="tool-modal-icon">
-              {isMerge ? <Combine size={19} /> : <FileType2 size={19} />}
+              {isMerge ? (
+                <Combine size={19} />
+              ) : isSign ? (
+                <Signature size={19} />
+              ) : (
+                <FileType2 size={19} />
+              )}
             </div>
             <div>
-              <h2 id="tool-title">{isMerge ? "Merge PDFs" : "PDF to Word"}</h2>
+              <h2 id="tool-title">
+                {isMerge ? "Merge PDFs" : isSign ? "Sign PDF" : "PDF to Word"}
+              </h2>
               <p>
                 {isMerge
                   ? "Combine files in the order you choose."
-                  : "Turn the text in a PDF into an editable Word document."}
+                  : isSign
+                    ? "Add a signature to a page and save a signed copy."
+                    : "Turn the text in a PDF into an editable Word document."}
               </p>
             </div>
           </div>
@@ -137,7 +251,7 @@ export default function PdfTools({ tool, onClose }: Props) {
                 : "Select one file, or drop it here"}
             </span>
           </button>
-          {!isMerge && (
+          {isWord && (
             <p className="tool-hint">
               Selectable text is converted to editable Word content. Scanned
               pages and complex page layouts may need adjustments.
@@ -206,6 +320,94 @@ export default function PdfTools({ tool, onClose }: Props) {
             </div>
           )}
 
+          {isSign && files.length > 0 && (
+            <div className="sign-options">
+              <div className="sign-control-row">
+                <label>
+                  <span>Page</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={pageNumber}
+                    onChange={(event) =>
+                      setPageNumber(
+                        Math.max(1, Number(event.target.value) || 1),
+                      )
+                    }
+                  />
+                </label>
+                <label>
+                  <span>Placement</span>
+                  <select
+                    value={placement}
+                    onChange={(event) =>
+                      setPlacement(event.target.value as typeof placement)
+                    }
+                  >
+                    <option value="left">Bottom left</option>
+                    <option value="center">Bottom center</option>
+                    <option value="right">Bottom right</option>
+                  </select>
+                </label>
+              </div>
+              <div className="signature-mode-switch">
+                <button
+                  className={signatureMode === "draw" ? "selected" : ""}
+                  onClick={() => setSignatureMode("draw")}
+                >
+                  Draw signature
+                </button>
+                <button
+                  className={signatureMode === "type" ? "selected" : ""}
+                  onClick={() => setSignatureMode("type")}
+                >
+                  Type signature
+                </button>
+              </div>
+              {signatureMode === "draw" ? (
+                <div className="signature-pad-wrap">
+                  <canvas
+                    ref={signatureRef}
+                    className="signature-pad"
+                    width={640}
+                    height={180}
+                    aria-label="Draw your signature here"
+                    onPointerDown={startDrawing}
+                    onPointerMove={drawSignature}
+                    onPointerUp={stopDrawing}
+                    onPointerCancel={stopDrawing}
+                    onLostPointerCapture={stopDrawing}
+                  />
+                  <div className="signature-pad-caption">
+                    <span>Draw your signature</span>
+                    <button onClick={clearSignature} disabled={!signatureDrawn}>
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <label className="typed-signature-field">
+                  <span>Type your name</span>
+                  <input
+                    value={signatureText}
+                    onChange={(event) => setSignatureText(event.target.value)}
+                    placeholder="Your full name"
+                    maxLength={80}
+                  />
+                  {signatureText && (
+                    <span className="typed-signature-preview">
+                      {signatureText}
+                    </span>
+                  )}
+                </label>
+              )}
+              <p className="tool-hint">
+                Your signature is added to a new local copy. The original PDF
+                stays unchanged.
+              </p>
+            </div>
+          )}
+
           {error && (
             <p className="tool-message tool-error" role="alert">
               {error}
@@ -222,13 +424,21 @@ export default function PdfTools({ tool, onClose }: Props) {
           <span>Free to use · Files stay on your device</span>
           <button
             className="button-primary"
-            disabled={working || !files.length || (isMerge && files.length < 2)}
+            disabled={
+              working ||
+              !files.length ||
+              (isMerge && files.length < 2) ||
+              (isSign && signatureMode === "draw" && !signatureDrawn) ||
+              (isSign && signatureMode === "type" && !signatureText.trim())
+            }
             onClick={runTool}
           >
             {working ? (
               <LoaderCircle className="spinning" size={16} />
             ) : isMerge ? (
               <Combine size={16} />
+            ) : isSign ? (
+              <Signature size={16} />
             ) : (
               <FileType2 size={16} />
             )}
@@ -236,7 +446,9 @@ export default function PdfTools({ tool, onClose }: Props) {
               ? "Processing..."
               : isMerge
                 ? "Merge PDFs"
-                : "Convert to Word"}
+                : isSign
+                  ? "Sign and download"
+                  : "Convert to Word"}
           </button>
         </footer>
       </section>

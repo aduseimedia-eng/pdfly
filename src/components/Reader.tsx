@@ -524,7 +524,12 @@ export default function Reader({
         </section>
       </div>
       {activeTool && (
-        <PdfTools tool={activeTool} onClose={() => setActiveTool(null)} />
+        <PdfTools
+          tool={activeTool}
+          onClose={() => setActiveTool(null)}
+          initialFile={fileDoc.file}
+          initialPage={page}
+        />
       )}
     </main>
   );

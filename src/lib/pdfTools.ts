@@ -106,6 +106,64 @@ export async function convertPdfToWord(file: File): Promise<Blob> {
   return docx.Packer.toBlob(wordDocument);
 }
 
+export async function signPdf(
+  file: File,
+  pageNumber: number,
+  placement: "left" | "center" | "right",
+  typedSignature: string,
+  drawnSignature?: Uint8Array,
+): Promise<Blob> {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const pdf = await PDFDocument.load(await file.arrayBuffer());
+  const page = pdf.getPages()[pageNumber - 1];
+  if (!page) {
+    throw new Error(`Page ${pageNumber} does not exist in this PDF.`);
+  }
+
+  const { width } = page.getSize();
+  const bottomMargin = 48;
+  if (drawnSignature?.length) {
+    const image = await pdf.embedPng(drawnSignature);
+    const scale = Math.min(1, 190 / image.width, 56 / image.height);
+    const imageWidth = image.width * scale;
+    const imageHeight = image.height * scale;
+    const x =
+      placement === "left"
+        ? 48
+        : placement === "center"
+          ? (width - imageWidth) / 2
+          : width - imageWidth - 48;
+    page.drawImage(image, {
+      x,
+      y: bottomMargin,
+      width: imageWidth,
+      height: imageHeight,
+    });
+  } else {
+    const signature = typedSignature.trim();
+    if (!signature) throw new Error("Add or draw a signature first.");
+    const font = await pdf.embedFont(StandardFonts.TimesRomanItalic);
+    const fontSize = 26;
+    const signatureWidth = font.widthOfTextAtSize(signature, fontSize);
+    const x =
+      placement === "left"
+        ? 48
+        : placement === "center"
+          ? (width - signatureWidth) / 2
+          : width - signatureWidth - 48;
+    page.drawText(signature, {
+      x,
+      y: bottomMargin,
+      size: fontSize,
+      font,
+      color: rgb(0.12, 0.15, 0.24),
+    });
+  }
+
+  const bytes = await pdf.save();
+  return new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
+}
+
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
