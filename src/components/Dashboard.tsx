@@ -3,13 +3,18 @@ import {
   ChevronDown,
   Clock3,
   Combine,
+  FileImage,
   FileUp,
   FileType2,
+  Files,
   Grid2X2,
   House,
   List,
   Search,
   SlidersHorizontal,
+  RotateCw,
+  ShieldCheck,
+  Stamp,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import DocumentCard from "./DocumentCard";
@@ -38,6 +43,18 @@ export default function Dashboard({
   onUpload,
   onOpenSidebar,
 }: Props) {
+  const homeTools: { name: string; description: string; icon: typeof Files; color: string; tool?: PdfTool }[] = [
+    { name: "Split PDF", description: "Separate pages into individual files", icon: Files, color: "blue" },
+    { name: "Merge PDF", description: "Combine PDFs in the order you want", icon: Combine, color: "orange", tool: "merge" },
+    { name: "Compress PDF", description: "Make your PDF files smaller", icon: FileType2, color: "red" },
+    { name: "PDF to JPG", description: "Turn PDF pages into images", icon: FileImage, color: "teal" },
+    { name: "JPG to PDF", description: "Create a PDF from your images", icon: FileImage, color: "green" },
+    { name: "PDF to Word", description: "Extract text into an editable file", icon: FileType2, color: "amber", tool: "word" },
+    { name: "Organize PDF", description: "Reorder or remove pages", icon: Grid2X2, color: "purple", tool: "organize" },
+    { name: "Add watermark", description: "Stamp text or an image on pages", icon: Stamp, color: "pink" },
+    { name: "Rotate PDF", description: "Rotate pages to the right direction", icon: RotateCw, color: "rose" },
+    { name: "Protect PDF", description: "Keep a PDF private with a password", icon: ShieldCheck, color: "slate" },
+  ];
   const [query, setQuery] = useState("");
   const [dragging, setDragging] = useState(false);
   const [list, setList] = useState(false);
@@ -100,10 +117,10 @@ export default function Dashboard({
           <Brand />
           <span className="header-nav-divider" />
           <button
-            className={`header-nav-link ${active !== "PDF Tools" ? "active" : ""}`}
+            className={`header-nav-link ${active === "Home" ? "active" : ""}`}
             onClick={() => onNavigate("Home")}
           >
-            <House size={15} /> <span>Library</span>
+            <House size={15} /> <span>Home</span>
           </button>
           <TopToolsMenu
             onOpenTool={setActiveTool}
@@ -111,7 +128,7 @@ export default function Dashboard({
           />
         </div>
         <div className="header-tools">
-          <label className="search-box" hidden={active === "PDF Tools"}>
+          <label className="search-box" hidden={active === "PDF Tools" || active === "Home"}>
             <Search size={17} />
             <input
               value={query}
@@ -124,8 +141,39 @@ export default function Dashboard({
         </div>
       </header>
       <div className="dashboard-content">
+        <input
+          ref={inputRef}
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          onChange={(e) => {
+            acceptFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
         {active === "PDF Tools" && <ToolCatalog onSelect={setActiveTool} />}
-        <section className="welcome-row" hidden={active === "PDF Tools"}>
+        {active === "Home" && (
+          <section className="home-landing">
+            <div className="home-hero">
+              <h1>Every tool you need to<br />work with PDFs</h1>
+              <p>Combine, split, and convert PDFs with ease. 100% free and<br className="desktop-break" /> browser-based.</p>
+              <button className="button-primary home-open-pdf" onClick={() => inputRef.current?.click()}>
+                <FileUp size={17} /> Open PDF
+              </button>
+            </div>
+            <div className="home-tool-grid">
+              {homeTools.map(({ name, description, icon: Icon, color, tool }) => (
+                <button className="home-tool-card" key={name} onClick={() => tool ? setActiveTool(tool) : onNavigate("PDF Tools")}>
+                  <span className={`home-tool-icon ${color}`}><Icon size={17} /></span>
+                  <strong>{name}</strong>
+                  <span>{description}</span>
+                  {!tool && <small>Explore tools</small>}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        <section className="welcome-row" hidden={active === "PDF Tools" || active === "Home"}>
           <div>
             <div className="eyebrow">
               <span className="eyebrow-dot" /> FREE PDF READER
@@ -142,36 +190,8 @@ export default function Dashboard({
           >
             <FileUp size={16} /> Open PDF
           </button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="application/pdf,.pdf"
-            hidden
-            onChange={(e) => {
-              acceptFile(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
         </section>
-        {active === "Home" && (
-          <section className="upload-panel">
-            <div className="upload-icon">
-              <FileUp size={20} />
-            </div>
-            <div className="upload-copy">
-              <strong>Open a PDF from your device</strong>
-              <span>Read and work with files locally, without signing in</span>
-            </div>
-            <button
-              className="button-secondary"
-              onClick={() => inputRef.current?.click()}
-            >
-              Browse files <ArrowUpRight size={14} />
-            </button>
-            <span className="upload-type">FREE · PRIVATE · LOCAL</span>
-          </section>
-        )}
-        <section className="free-tools-section" hidden={active === "PDF Tools"}>
+        <section className="free-tools-section" hidden={active === "PDF Tools" || active === "Home"}>
           <div className="free-tools-heading">
             <div>
               <div className="section-eyebrow">FREE TOOLS · NO ACCOUNT</div>
@@ -208,7 +228,7 @@ export default function Dashboard({
             </button>
           </div>
         </section>
-        <section className="documents-section" hidden={active === "PDF Tools"}>
+        <section className="documents-section" hidden={active === "PDF Tools" || active === "Home"}>
           <div className="section-top">
             <div>
               <div className="section-eyebrow">
@@ -263,7 +283,7 @@ export default function Dashboard({
             </div>
           )}
         </section>
-        <footer className="dashboard-footer" hidden={active === "PDF Tools"}>
+        <footer className="dashboard-footer" hidden={active === "PDF Tools" || active === "Home"}>
           <span>
             PDFly <span className="footer-dot">·</span> Read with clarity
           </span>

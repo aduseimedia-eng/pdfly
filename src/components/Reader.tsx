@@ -274,27 +274,6 @@ export default function Reader({
           </>
         )}
         <span className="toolbar-spacer" />
-        <div className="annotation-tools">
-          {tools.map(({ name, icon: Icon }, i) => (
-            <button
-              key={name}
-              className={`annotation-button ${tool === name ? "chosen" : ""}`}
-              aria-label={name}
-              title={name}
-              onClick={() => setTool(name)}
-            >
-              <Icon size={16} />
-              {i === 0 && <span>{name}</span>}
-            </button>
-          ))}
-          <span className="toolbar-separator" />
-          <button
-            className="annotation-button color-button"
-            title="Annotation color"
-          >
-            <span />
-          </button>
-        </div>
         <span className="toolbar-spacer" />
         <div className="toolbar-group zoom-group">
           <button
@@ -546,6 +525,31 @@ export default function Reader({
             )}
           </div>
         </section>
+        <aside className="reader-tool-rail" aria-label="Document tools">
+          <div className="reader-tool-rail-heading">TOOLS</div>
+          {tools.map(({ name, icon: Icon }) => (
+            <button
+              key={name}
+              className={`reader-rail-tool ${tool === name ? "chosen" : ""}`}
+              aria-label={name}
+              title={name}
+              onClick={() => setTool(name)}
+            >
+              <Icon size={18} />
+              <span>{name}</span>
+            </button>
+          ))}
+          <span className="reader-rail-divider" />
+          <button className="reader-rail-tool" onClick={() => setSearch(true)}>
+            <Search size={18} /><span>Find</span>
+          </button>
+          <button className="reader-rail-tool" onClick={() => setRotation((v) => v + 90)}>
+            <RotateCw size={18} /><span>Rotate</span>
+          </button>
+          <button className="reader-rail-tool" onClick={onTools}>
+            <Files size={18} /><span>All tools</span>
+          </button>
+        </aside>
       </div>
       {activeTool && (
         <PdfTools

@@ -3084,6 +3084,734 @@ input:focus-visible {
   }
 }
 
+/* Tool-first home page inspired by the supplied reference. */
+[hidden] {
+  display: none !important;
+}
+.home-view .sidebar {
+  display: none;
+}
+.home-view .mobile-menu {
+  display: none;
+}
+.home-view .dashboard-header {
+  height: 62px;
+  padding: 0 max(34px, calc((100vw - 1120px) / 2));
+}
+.home-view .brand {
+  font-size: 17px;
+}
+.home-view .brand-mark {
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+}
+.home-view .dashboard-content {
+  max-width: 1050px;
+  padding-top: 35px;
+}
+.home-landing {
+  padding-bottom: 52px;
+}
+.home-hero {
+  text-align: center;
+  margin: 0 auto 34px;
+}
+.home-hero h1 {
+  margin: 0;
+  color: #191821;
+  font: 750 clamp(28px, 3vw, 38px)/1.04 Manrope, sans-serif;
+  letter-spacing: -1.5px;
+}
+.home-hero p {
+  margin: 12px 0 0;
+  color: #83818d;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.home-open-pdf {
+  margin-top: 20px;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.home-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.home-tool-card {
+  min-height: 145px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 15px 14px;
+  border: 1px solid #e9e8ed;
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  transition: border-color .16s, box-shadow .16s, transform .16s;
+}
+.home-tool-card:hover {
+  transform: translateY(-2px);
+  border-color: #d8d0eb;
+  box-shadow: 0 7px 20px #3421580c;
+}
+.home-tool-icon {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 11px;
+  border-radius: 8px;
+  color: #fff;
+}
+.home-tool-icon.blue { background: #21a5df; }
+.home-tool-icon.orange { background: #f07820; }
+.home-tool-icon.red { background: #e63445; }
+.home-tool-icon.teal { background: #1599a6; }
+.home-tool-icon.green { background: #12b884; }
+.home-tool-icon.amber { background: #eda21e; }
+.home-tool-icon.purple { background: #8639dc; }
+.home-tool-icon.pink { background: #d92370; }
+.home-tool-icon.rose { background: #ec315d; }
+.home-tool-icon.slate { background: #263248; }
+.home-tool-card strong {
+  margin-bottom: 5px;
+  color: #24232b;
+  font-size: 12px;
+  font-weight: 700;
+}
+.home-tool-card > span:not(.home-tool-icon) {
+  color: #777580;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.home-tool-card small {
+  margin-top: auto;
+  padding-top: 8px;
+  color: #7653d6;
+  font-size: 9px;
+}
+.home-view .free-pill {
+  color: #d84d6f;
+  background: #fff8fa;
+  border-color: #f5e2e8;
+}
+@media (max-width: 900px) {
+  .home-tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .home-view .dashboard-header { padding: 0 14px; }
+  .home-view .dashboard-content { padding: 31px 15px 20px; }
+  .home-hero { margin-bottom: 26px; }
+  .home-hero h1 { font-size: 30px; }
+  .home-hero p { font-size: 11px; }
+  .desktop-break { display: none; }
+  .home-tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .home-tool-card { min-height: 135px; padding: 12px; }
+}
+
+/* Give the landing page tools more room to breathe. */
+.home-view .dashboard-content {
+  max-width: 1160px;
+  padding-top: 42px;
+}
+.home-tool-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.home-tool-card {
+  min-height: 178px;
+  padding: 19px 18px;
+  border-radius: 12px;
+}
+.home-tool-icon {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+}
+.home-tool-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.home-tool-card strong {
+  margin-bottom: 7px;
+  font-size: 14px;
+}
+.home-tool-card > span:not(.home-tool-icon) {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.home-tool-card small {
+  padding-top: 10px;
+  font-size: 11px;
+}
+@media (max-width: 900px) {
+  .home-tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .home-view .dashboard-content { padding-top: 30px; }
+  .home-open-pdf { margin-top: 16px; }
+  .home-tool-grid { gap: 10px; }
+  .home-tool-card { min-height: 155px; padding: 14px; }
+  .home-tool-card strong { font-size: 13px; }
+  .home-tool-card > span:not(.home-tool-icon) { font-size: 11px; }
+}
+
+/* Keep the all tools page visually consistent with Home. */
+.tool-catalog-heading {
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+.tool-catalog-heading > div:first-child {
+  text-align: center;
+}
+.tool-catalog-heading h2 {
+  margin: 0;
+  color: #191821;
+  font: 750 clamp(28px, 3vw, 38px)/1.04 Manrope, sans-serif;
+  letter-spacing: -1.5px;
+}
+.tool-catalog-heading p {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.tool-catalog-search {
+  width: min(100%, 400px);
+  height: 42px;
+  border-radius: 8px;
+}
+.tool-catalog-search input {
+  font-size: 13px;
+}
+.tool-category-list {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.tool-category-list button {
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.catalog-count {
+  margin-bottom: 14px;
+  font-size: 11px;
+}
+.tool-catalog-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.tool-catalog-grid .catalog-tool-card {
+  position: relative;
+  min-height: 178px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 19px 18px;
+  border-radius: 12px;
+  transition: border-color .16s, box-shadow .16s, transform .16s;
+}
+.tool-catalog-grid .catalog-tool-card:hover {
+  transform: translateY(-2px);
+  border-color: #d8d0eb;
+  box-shadow: 0 7px 20px #3421580c;
+}
+.tool-catalog-grid .catalog-tool-icon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  color: white;
+}
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 1) .catalog-tool-icon { background: #21a5df; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 2) .catalog-tool-icon { background: #f07820; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 3) .catalog-tool-icon { background: #e63445; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 4) .catalog-tool-icon { background: #1599a6; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 5) .catalog-tool-icon { background: #12b884; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 6) .catalog-tool-icon { background: #eda21e; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 7) .catalog-tool-icon { background: #8639dc; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 8) .catalog-tool-icon { background: #d92370; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 9) .catalog-tool-icon { background: #ec315d; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n) .catalog-tool-icon { background: #263248; }
+.tool-catalog-grid .catalog-tool-copy {
+  width: 100%;
+  padding: 0 0 22px;
+}
+.tool-catalog-grid .catalog-tool-copy h3 {
+  margin-bottom: 7px;
+  color: #24232b;
+  font-size: 14px;
+}
+.tool-catalog-grid .catalog-tool-copy p {
+  color: #777580;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tool-catalog-grid .catalog-tool-action {
+  position: absolute;
+  top: 19px;
+  right: 18px;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+.tool-catalog-grid .tool-status {
+  position: absolute;
+  bottom: 17px;
+  left: 18px;
+  color: #7653d6;
+  font-size: 11px;
+}
+@media (max-width: 900px) {
+  .tool-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .tool-catalog-heading { gap: 17px; }
+  .tool-catalog-heading h2 { font-size: 30px; }
+  .tool-catalog-heading p { font-size: 11px; }
+  .tool-category-list { justify-content: flex-start; }
+  .tool-catalog-grid { gap: 10px; }
+  .tool-catalog-grid .catalog-tool-card { min-height: 155px; padding: 14px; }
+  .tool-catalog-grid .catalog-tool-copy h3 { font-size: 13px; }
+  .tool-catalog-grid .catalog-tool-copy p { font-size: 11px; }
+  .tool-catalog-grid .catalog-tool-action { top: 14px; right: 14px; }
+  .tool-catalog-grid .tool-status { left: 14px; bottom: 13px; }
+}
+
+/* Tool actions open a full workspace page instead of a modal. */
+.tool-workspace-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: auto;
+  background: #f7f7f9;
+}
+.main-pages-view .sidebar {
+  display: none;
+}
+.main-pages-view .dashboard-header {
+  height: 62px;
+  padding: 0 max(34px, calc((100vw - 1120px) / 2));
+}
+.main-pages-view .brand {
+  font-size: 17px;
+}
+.main-pages-view .brand-mark {
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+}
+.main-pages-view .dashboard-content {
+  max-width: 1160px;
+  padding-top: 42px;
+}
+.main-pages-view .mobile-menu {
+  display: none;
+}
+@media (max-width: 600px) {
+  .main-pages-view .dashboard-header { padding: 0 14px; }
+  .main-pages-view .dashboard-content { padding: 30px 15px 20px; }
+}
+.tool-workspace {
+  width: 100%;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: #f7f7f9;
+  box-shadow: none;
+}
+.tool-workspace .tool-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 82px;
+  padding: 16px max(24px, calc((100vw - 1000px) / 2));
+  background: #fff;
+}
+.tool-workspace .tool-modal-heading h2 {
+  font-size: 20px;
+}
+.tool-workspace .tool-modal-heading p {
+  font-size: 12px;
+}
+.tool-workspace .tool-modal-body {
+  width: min(820px, 100%);
+  min-height: 0;
+  flex: 1;
+  align-self: center;
+  padding: 34px 24px 44px;
+  overflow: visible;
+}
+.tool-workspace .tool-file-picker {
+  min-height: 165px;
+  border-radius: 12px;
+}
+.tool-workspace .tool-file-picker strong {
+  font-size: 14px;
+}
+.tool-workspace .tool-file-picker > span:last-child {
+  font-size: 12px;
+}
+.tool-workspace .tool-modal-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  min-height: 72px;
+  padding: 14px max(24px, calc((100vw - 820px) / 2));
+  background: #fff;
+  box-shadow: 0 -5px 20px #211a2b08;
+}
+.tool-workspace .tool-modal-footer .button-primary {
+  min-height: 42px;
+  padding: 0 17px;
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .tool-workspace .tool-modal-header {
+    min-height: 70px;
+    padding: 12px 16px;
+  }
+  .tool-workspace .tool-modal-body {
+    padding: 22px 16px 32px;
+  }
+  .tool-workspace .tool-file-picker {
+    min-height: 145px;
+  }
+  .tool-workspace .tool-modal-footer {
+    min-height: 66px;
+    padding: 10px 14px;
+  }
+}
+
+/* Make PDF names easier to read throughout the app. */
+.tool-file-row {
+  min-height: 56px;
+  gap: 12px;
+}
+.tool-file-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+.organize-page-copy strong {
+  font-size: 13px;
+}
+.reader-filename strong {
+  font-size: 15px;
+}
+.reader-filename span {
+  font-size: 12px;
+}
+.card-name {
+  font-size: 14px;
+}
+@media (max-width: 700px) {
+  .tool-file-name { font-size: 12px; }
+  .organize-page-copy strong { font-size: 12px; }
+  .reader-filename strong { font-size: 12px; }
+  .reader-filename span { font-size: 10px; }
+  .card-name { font-size: 12px; }
+}
+
+/* Document workspace inspired by the clear, panel-based PDF editor layout. */
+.reader-screen {
+  background: #eef0f3;
+  color: #25272b;
+}
+.reader-topbar {
+  height: 64px;
+  flex-basis: 64px;
+  padding: 0 22px;
+  border-bottom-color: #d9dce1;
+}
+.reader-toolbar {
+  height: 52px;
+  flex-basis: 52px;
+  background: #fff;
+  border-bottom-color: #d9dce1;
+  padding: 0 18px;
+}
+.reader-workspace {
+  min-height: 0;
+  overflow: hidden;
+  background: #e9ebee;
+}
+.thumbnail-rail {
+  width: 184px;
+  padding: 18px 14px;
+  background: #f8f9fa;
+  border-right-color: #d9dce1;
+}
+.thumb-heading {
+  color: #555b64;
+  font-size: 10px;
+  letter-spacing: .5px;
+}
+.thumbnail-item {
+  gap: 8px;
+  padding: 6px 0 12px;
+  color: #626873;
+  font-size: 10px;
+}
+.thumbnail-paper {
+  width: 100px;
+  height: 140px;
+}
+.canvas-area {
+  background: #e9ebee;
+}
+.canvas-toolbar {
+  height: 48px;
+  padding: 0 26px;
+  background: #f5f6f7;
+  border-bottom: 1px solid #d9dce1;
+  color: #515761;
+  font-size: 11px;
+}
+.canvas-search-button {
+  padding: 7px 11px;
+  border: 1px solid #d7dbe1;
+  border-radius: 6px;
+  background: #fff;
+  color: #3c4149;
+  font-size: 11px;
+}
+.page-stage {
+  padding: 28px 34px 48px;
+}
+.rendered-pdf-page:not(.rendered-pdf-thumbnail),
+.pdf-page {
+  box-shadow: 0 5px 20px #1c25301f;
+}
+.reader-tool-rail {
+  width: 92px;
+  flex: 0 0 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 14px 8px;
+  overflow-y: auto;
+  background: #fff;
+  border-left: 1px solid #d9dce1;
+}
+.reader-tool-rail-heading {
+  padding: 4px 0 10px;
+  color: #69707a;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .7px;
+}
+.reader-rail-tool {
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 3px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #4b515a;
+  font-size: 9px;
+}
+.reader-rail-tool:hover {
+  background: #f3f5f7;
+}
+.reader-rail-tool.chosen {
+  border-color: #d1d9e5;
+  background: #edf2f8;
+  color: #24558a;
+}
+.reader-rail-divider {
+  height: 1px;
+  margin: 7px 5px;
+  background: #e2e5e9;
+}
+.dark-theme .reader-tool-rail,
+.dark-theme .reader-topbar,
+.dark-theme .reader-toolbar,
+.dark-theme .canvas-toolbar {
+  border-color: #383b42;
+  background: #25272c;
+}
+.dark-theme .reader-tool-rail-heading,
+.dark-theme .reader-rail-tool,
+.dark-theme .canvas-toolbar {
+  color: #d1d4da;
+}
+@media (max-width: 700px) {
+  .reader-topbar {
+    height: 58px;
+    flex-basis: 58px;
+  }
+  .thumbnail-rail {
+    width: 84px;
+    padding: 12px 6px;
+  }
+  .thumbnail-paper {
+    width: 60px;
+    height: 84px;
+  }
+  .reader-tool-rail {
+    width: 58px;
+    flex-basis: 58px;
+    padding: 9px 4px;
+  }
+  .reader-tool-rail-heading {
+    font-size: 7px;
+  }
+  .reader-rail-tool {
+    min-height: 48px;
+    font-size: 7px;
+  }
+  .reader-rail-tool svg {
+    width: 16px;
+    height: 16px;
+  }
+  .page-stage {
+    padding: 18px 10px 30px;
+  }
+}
+
+/* Shared tool page layout based on the supplied Merge PDFs reference. */
+.tool-workspace-shell {
+  background: #f8f8fa;
+}
+.tool-workspace {
+  background: #f8f8fa;
+}
+.tool-workspace .tool-modal-header {
+  min-height: 98px;
+  padding: 18px max(28px, calc((100vw - 1360px) / 2));
+  border-bottom-color: #e8e7eb;
+}
+.tool-workspace .tool-modal-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+.tool-workspace .tool-modal-heading h2 {
+  font-size: 24px;
+  letter-spacing: -.6px;
+}
+.tool-workspace .tool-modal-heading p {
+  margin-top: 7px;
+  color: #83818b;
+  font-size: 14px;
+}
+.tool-workspace .tool-modal-body {
+  width: min(1012px, 100%);
+  padding: 42px 24px 48px;
+}
+.tool-workspace .tool-file-picker {
+  min-height: 207px;
+  gap: 10px;
+  border: 1px dashed #d9d1e7;
+  border-radius: 16px;
+  background: #fcfbfd;
+}
+.tool-workspace .tool-file-picker:hover {
+  border-color: #a992df;
+  background: #faf8fd;
+}
+.tool-workspace .tool-upload-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.tool-workspace .tool-upload-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.tool-workspace .tool-file-picker strong {
+  font-size: 16px;
+}
+.tool-workspace .tool-file-picker > span:last-child {
+  color: #85828f;
+  font-size: 14px;
+}
+.tool-workspace .tool-modal-footer {
+  min-height: 82px;
+  padding: 14px max(28px, calc((100vw - 1140px) / 2));
+  border-top-color: #e8e7eb;
+  box-shadow: none;
+}
+.tool-workspace .tool-modal-footer > span {
+  color: #777581;
+  font-size: 12px;
+}
+.tool-workspace .tool-modal-footer .button-primary {
+  min-height: 54px;
+  padding: 0 22px;
+  border-radius: 9px;
+  font-size: 15px;
+}
+.tool-workspace .tool-file-list,
+.tool-workspace .organize-pages,
+.tool-workspace .sign-options {
+  margin-top: 22px;
+}
+@media (max-width: 600px) {
+  .tool-workspace .tool-modal-header {
+    min-height: 80px;
+    padding: 12px 16px;
+  }
+  .tool-workspace .tool-modal-icon {
+    width: 42px;
+    height: 42px;
+  }
+  .tool-workspace .tool-modal-heading h2 {
+    font-size: 19px;
+  }
+  .tool-workspace .tool-modal-heading p {
+    max-width: 60vw;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .tool-workspace .tool-modal-body {
+    padding: 24px 14px 34px;
+  }
+  .tool-workspace .tool-file-picker {
+    min-height: 170px;
+    padding: 16px;
+  }
+  .tool-workspace .tool-file-picker strong {
+    font-size: 14px;
+  }
+  .tool-workspace .tool-file-picker > span:last-child {
+    font-size: 11px;
+    text-align: center;
+  }
+  .tool-workspace .tool-modal-footer {
+    min-height: 72px;
+    padding: 10px 12px;
+  }
+  .tool-workspace .tool-modal-footer > span {
+    max-width: 130px;
+    font-size: 10px;
+  }
+  .tool-workspace .tool-modal-footer .button-primary {
+    min-height: 46px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+}
+
 /* More comfortable reading sizes */
 .nav-link {
   font-size: 13px;

@@ -280,13 +280,12 @@ export default function PdfTools({
   };
 
   return (
-    <div className="tool-modal-backdrop" onMouseDown={onClose}>
-      <section
-        className="tool-modal"
-        role="dialog"
+    <div className="tool-workspace-shell">
+      <main
+        className="tool-workspace"
         aria-modal="true"
+        role="dialog"
         aria-labelledby="tool-title"
-        onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="tool-modal-header">
           <div className="tool-modal-heading">
@@ -671,7 +670,7 @@ export default function PdfTools({
                       : "Convert to Word"}
           </button>
         </footer>
-      </section>
+      </main>
       {preview && (
         <div
           className="pdf-preview-backdrop"

@@ -36,7 +36,7 @@ export default function App() {
   };
   return (
     <div
-      className={`app-shell ${dark ? "dark-theme" : ""} ${currentDocument ? "reader-app" : ""}`}
+      className={`app-shell ${dark ? "dark-theme" : ""} ${currentDocument ? "reader-app" : ""} ${active === "Home" ? "home-view" : ""} ${!currentDocument ? "main-pages-view" : ""}`}
     >
       {!currentDocument && (
         <>
