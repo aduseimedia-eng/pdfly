@@ -44,15 +44,15 @@ export default function Dashboard({
   onOpenSidebar,
 }: Props) {
   const homeTools: { name: string; description: string; icon: typeof Files; color: string; tool?: PdfTool }[] = [
-    { name: "Split PDF", description: "Separate pages into individual files", icon: Files, color: "blue" },
+    { name: "Split PDF", description: "Separate pages into individual files", icon: Files, color: "blue", tool: "split" },
     { name: "Merge PDF", description: "Combine PDFs in the order you want", icon: Combine, color: "orange", tool: "merge" },
-    { name: "Compress PDF", description: "Make your PDF files smaller", icon: FileType2, color: "red" },
-    { name: "PDF to JPG", description: "Turn PDF pages into images", icon: FileImage, color: "teal" },
-    { name: "JPG to PDF", description: "Create a PDF from your images", icon: FileImage, color: "green" },
+    { name: "Compress PDF", description: "Optimize PDF streams without changing page content", icon: FileType2, color: "red" },
+    { name: "PDF to JPG", description: "Turn PDF pages into images", icon: FileImage, color: "teal", tool: "pdf-jpg" },
+    { name: "JPG to PDF", description: "Create a PDF from your images", icon: FileImage, color: "green", tool: "jpg-pdf" },
     { name: "PDF to Word", description: "Extract text into an editable file", icon: FileType2, color: "amber", tool: "word" },
     { name: "Organize PDF", description: "Reorder or remove pages", icon: Grid2X2, color: "purple", tool: "organize" },
-    { name: "Add watermark", description: "Stamp text or an image on pages", icon: Stamp, color: "pink" },
-    { name: "Rotate PDF", description: "Rotate pages to the right direction", icon: RotateCw, color: "rose" },
+    { name: "Add watermark", description: "Stamp text or an image on pages", icon: Stamp, color: "pink", tool: "watermark" },
+    { name: "Rotate PDF", description: "Rotate pages to the right direction", icon: RotateCw, color: "rose", tool: "rotate" },
     { name: "Protect PDF", description: "Keep a PDF private with a password", icon: ShieldCheck, color: "slate" },
   ];
   const [query, setQuery] = useState("");

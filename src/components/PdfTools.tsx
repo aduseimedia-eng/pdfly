@@ -7,23 +7,80 @@ import {
   FileType2,
   FileUp,
   Files,
+  GitCompareArrows,
+  PenLine,
   LoaderCircle,
+  Hash,
+  Image,
+  LockKeyhole,
+  RotateCw,
+  ShieldCheck,
   Signature,
+  Stamp,
   Trash2,
   X,
 } from "lucide-react";
 import {
   convertPdfToWord,
+  compressPdf,
+  convertPdfToPowerPoint,
+  protectPdf,
+  unlockPdf,
+  convertWordToHtml,
+  convertPowerPointToHtml,
+  convertExcelToHtml,
+  createSearchableOcrPdf,
   downloadBlob,
   mergePdfFiles,
+  convertPdfToJpg,
+  convertPdfToCsv,
+  comparePdfFiles,
+  type CompressionLevel,
+  addTextToPdf,
+  imagesToPdf,
+  numberPdfPages,
   organizePdfPages,
+  repairPdf,
   removePdfPage,
+  rotatePdf,
   signPdf,
+  splitPdfIntoPages,
+  watermarkPdf,
 } from "../lib/pdfTools";
 
-export type PdfTool = "merge" | "word" | "sign" | "remove" | "organize";
+export type PdfTool =
+  | "merge"
+  | "word"
+  | "sign"
+  | "remove"
+  | "organize"
+  | "split"
+  | "rotate"
+  | "watermark"
+  | "page-numbers"
+  | "pdf-jpg"
+  | "jpg-pdf"
+  | "repair"
+  | "edit"
+  | "pdf-excel"
+  | "compare"
+  | "scan"
+  | "html-pdf"
+  | "compress"
+  | "pdf-pptx"
+  | "protect"
+  | "unlock"
+  | "word-pdf"
+  | "powerpoint-pdf"
+  | "excel-pdf"
+  | "ocr";
 
 type ArrangedPage = { id: string; file: File; pageNumber: number };
+
+const formatFileSize = (size: number) =>
+  size >= 1024 * 1024
+    ? `${(size / (1024 * 1024)).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(size / 1024))} KB`;
 
 type Props = {
   tool: PdfTool;
@@ -47,6 +104,16 @@ export default function PdfTools({
   const [signatureMode, setSignatureMode] = useState<"draw" | "type">("draw");
   const [signatureText, setSignatureText] = useState("");
   const [signatureDrawn, setSignatureDrawn] = useState(false);
+  const [watermarkText, setWatermarkText] = useState("CONFIDENTIAL");
+  const [rotationDegrees, setRotationDegrees] = useState(90);
+  const [editText, setEditText] = useState("");
+  const [resultMessage, setResultMessage] = useState("");
+  const [htmlContent, setHtmlContent] = useState("<h1>My PDF</h1>\n<p>Start writing your document here.</p>");
+  const [userPassword, setUserPassword] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [ocrProgress, setOcrProgress] = useState("");
+  const [compressionProgress, setCompressionProgress] = useState("");
+  const [compressionLevel, setCompressionLevel] = useState<CompressionLevel>("clear");
   const [pageNumber, setPageNumber] = useState(initialPage);
   const [preview, setPreview] = useState<{
     blob: Blob;
@@ -64,6 +131,27 @@ export default function PdfTools({
   const isRemove = tool === "remove";
   const isOrganize = tool === "organize";
   const isWord = tool === "word";
+  const isImageToPdf = tool === "jpg-pdf" || tool === "scan";
+  const isScan = tool === "scan";
+  const isHtmlToPdf = tool === "html-pdf";
+  const isCompress = tool === "compress";
+  const isPdfToPptx = tool === "pdf-pptx";
+  const isProtect = tool === "protect";
+  const isUnlock = tool === "unlock";
+  const isWordPdf = tool === "word-pdf";
+  const isPowerPointPdf = tool === "powerpoint-pdf";
+  const isExcelPdf = tool === "excel-pdf";
+  const isOfficeToPdf = isWordPdf || isPowerPointPdf || isExcelPdf;
+  const isOcr = tool === "ocr";
+  const isSplit = tool === "split";
+  const isRotate = tool === "rotate";
+  const isWatermark = tool === "watermark";
+  const isPageNumbers = tool === "page-numbers";
+  const isPdfToJpg = tool === "pdf-jpg";
+  const isRepair = tool === "repair";
+  const isEdit = tool === "edit";
+  const isPdfToExcel = tool === "pdf-excel";
+  const isCompare = tool === "compare";
 
   const appendOrganizeFiles = async (pdfs: File[], replace = false) => {
     setWorking(true);
@@ -166,20 +254,28 @@ export default function PdfTools({
     if (!selected) return;
     setError("");
     setComplete(false);
-    const pdfs = Array.from(selected).filter(
-      (file) =>
-        file.type === "application/pdf" ||
-        file.name.toLowerCase().endsWith(".pdf"),
-    );
-    if (!pdfs.length) {
-      setError("Choose a PDF file to continue.");
+    const accepted = Array.from(selected).filter((file) => {
+      if (isImageToPdf) {
+        return file.type === "image/jpeg" || file.type === "image/png" || /\.(jpe?g|png)$/i.test(file.name);
+      }
+      if (isWordPdf) return /\.docx$/i.test(file.name);
+      if (isPowerPointPdf) return /\.pptx$/i.test(file.name);
+      if (isExcelPdf) return /\.xlsx$/i.test(file.name);
+      return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    });
+    if (!accepted.length) {
+      setError(isImageToPdf ? "Choose JPG or PNG images to continue." : isOfficeToPdf ? "Choose a supported Office file to continue." : "Choose a PDF file to continue.");
+      return;
+    }
+    if (isImageToPdf) {
+      setFiles((current) => [...current, ...accepted]);
       return;
     }
     if (isOrganize) {
-      void appendOrganizeFiles(pdfs);
+      void appendOrganizeFiles(accepted);
       return;
     }
-    setFiles((current) => (isMerge ? [...current, ...pdfs] : [pdfs[0]]));
+    setFiles((current) => (isMerge || isCompare ? [...current, ...accepted] : [accepted[0]]));
   };
 
   const movePage = (from: number, to: number) => {
@@ -204,9 +300,13 @@ export default function PdfTools({
 
   const runTool = async () => {
     if (
-      !files.length ||
+      (!files.length && !isHtmlToPdf) ||
       (isMerge && files.length < 2) ||
+      (isCompare && files.length < 2) ||
       (isOrganize && !arrangedPages.length) ||
+      (isEdit && !editText.trim()) ||
+      (isProtect && (userPassword.trim().length < 8 || ownerPassword.trim().length < 8)) ||
+      (isUnlock && !userPassword.trim()) ||
       (isSign && signatureMode === "type" && !signatureText.trim()) ||
       (isSign && signatureMode === "draw" && !signatureDrawn) ||
       (isRemove && pageNumber < 1)
@@ -215,6 +315,7 @@ export default function PdfTools({
     setWorking(true);
     setError("");
     setComplete(false);
+    setResultMessage("");
     try {
       if (isMerge) {
         const blob = await mergePdfFiles(files);
@@ -223,6 +324,114 @@ export default function PdfTools({
           filename: "pdfly-merged.pdf",
           url: URL.createObjectURL(blob),
         });
+      } else if (isSplit) {
+        const outputs = await splitPdfIntoPages(files[0]);
+        const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
+        outputs.forEach((blob, index) =>
+          window.setTimeout(
+            () => downloadBlob(blob, `${baseName}-page-${String(index + 1).padStart(2, "0")}.pdf`),
+            index * 180,
+          ),
+        );
+        setComplete(true);
+      } else if (isRotate || isWatermark || isPageNumbers || isRepair) {
+        const blob = isRotate
+          ? await rotatePdf(files[0], rotationDegrees)
+          : isWatermark
+            ? await watermarkPdf(files[0], watermarkText)
+            : isPageNumbers
+              ? await numberPdfPages(files[0])
+              : await repairPdf(files[0]);
+        const suffix = isRotate ? "rotated" : isWatermark ? "watermarked" : isPageNumbers ? "numbered" : "repaired";
+        const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
+        setPreview({ blob, filename: `${baseName}-${suffix}.pdf`, url: URL.createObjectURL(blob) });
+      } else if (isPdfToJpg) {
+        const outputs = await convertPdfToJpg(files[0]);
+        outputs.forEach(({ blob, filename }, index) =>
+          window.setTimeout(() => downloadBlob(blob, filename), index * 180),
+        );
+        setComplete(true);
+      } else if (isPdfToPptx) {
+        const blob = await convertPdfToPowerPoint(files[0]);
+        const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
+        downloadBlob(blob, `${baseName}.pptx`);
+        setComplete(true);
+        setResultMessage("Slides were exported as page images in a PowerPoint file.");
+      } else if (isImageToPdf) {
+        const blob = await imagesToPdf(files);
+        setPreview({ blob, filename: "images.pdf", url: URL.createObjectURL(blob) });
+      } else if (isCompress) {
+        setCompressionProgress("Preparing PDF pages...");
+        const blob = await compressPdf(files[0], compressionLevel, (current, total) => {
+          setCompressionProgress(`Compressing page ${current} of ${total}...`);
+        });
+        const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
+        if (blob.size >= files[0].size) {
+          setComplete(true);
+          setResultMessage("This PDF is already smaller than the compressed copy at this quality setting.");
+        } else {
+          setPreview({ blob, filename: `${baseName}-compressed.pdf`, url: URL.createObjectURL(blob) });
+          const saved = Math.round((1 - blob.size / files[0].size) * 100);
+          setResultMessage(`Reduced the file by ${saved}% (${formatFileSize(files[0].size)} to ${formatFileSize(blob.size)}).`);
+        }
+        setCompressionProgress("");
+      } else if (isProtect) {
+        const blob = await protectPdf(files[0], userPassword, ownerPassword);
+        const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
+        setPreview({ blob, filename: `${baseName}-protected.pdf`, url: URL.createObjectURL(blob) });
+      } else if (isUnlock) {
+        const blob = await unlockPdf(files[0], userPassword);
+        const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
+        setPreview({ blob, filename: `${baseName}-unlocked.pdf`, url: URL.createObjectURL(blob) });
+      } else if (isEdit) {
+        const blob = await addTextToPdf(files[0], editText);
+        const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
+        setPreview({ blob, filename: `${baseName}-edited.pdf`, url: URL.createObjectURL(blob) });
+      } else if (isPdfToExcel) {
+        const blob = await convertPdfToCsv(files[0]);
+        const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
+        downloadBlob(blob, `${baseName}.csv`);
+        setComplete(true);
+        setResultMessage("Text exported as a CSV file that opens in Excel.");
+      } else if (isCompare) {
+        const result = await comparePdfFiles(files[0], files[1]);
+        setComplete(true);
+        setResultMessage(result);
+      } else if (isOcr) {
+        setOcrProgress("Loading English OCR model...");
+        const blob = await createSearchableOcrPdf(files[0], (current, total) => {
+          setOcrProgress(`Recognizing page ${current} of ${total}...`);
+        });
+        const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
+        setPreview({ blob, filename: `${baseName}-searchable.pdf`, url: URL.createObjectURL(blob) });
+        setOcrProgress("");
+      } else if (isHtmlToPdf) {
+        const printWindow = window.open("", "_blank");
+        if (!printWindow) throw new Error("Allow the print preview window to open, then try again.");
+        const safeHtml = htmlContent
+          .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+          .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+        printWindow.document.open();
+        printWindow.document.write(`<!doctype html><html><head><title>PDF document</title><style>body{font:16px/1.6 Arial,sans-serif;max-width:820px;margin:48px auto;padding:0 24px;color:#222}img{max-width:100%} @media print{body{margin:0;max-width:none}}</style></head><body>${safeHtml}</body></html>`);
+        printWindow.document.close();
+        window.setTimeout(() => printWindow.print(), 450);
+        setComplete(true);
+        setResultMessage("Use the print dialog and choose Save as PDF.");
+      } else if (isOfficeToPdf) {
+        const printWindow = window.open("", "_blank");
+        if (!printWindow) throw new Error("Allow the print preview window to open, then try again.");
+        const html = isWordPdf
+          ? await convertWordToHtml(files[0])
+          : isExcelPdf
+            ? await convertExcelToHtml(files[0])
+            : await convertPowerPointToHtml(files[0]);
+        const officeStyles = `<style>@page{margin:14mm}body{font:14px/1.45 Arial,sans-serif;color:#222;margin:24px}img{max-width:100%}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #cdd2d8;padding:5px 8px;text-align:left}.sheet{break-after:page}.slide{break-after:page;page-break-after:always}</style>`;
+        printWindow.document.open();
+        printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Office to PDF</title>${officeStyles}</head><body>${html}</body></html>`);
+        printWindow.document.close();
+        window.setTimeout(() => printWindow.print(), 600);
+        setComplete(true);
+        setResultMessage("Use the print dialog and choose Save as PDF. Layout may vary from the original Office file.");
       } else if (isOrganize) {
         const blob = await organizePdfPages(arrangedPages);
         const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
@@ -276,6 +485,7 @@ export default function PdfTools({
       );
     } finally {
       setWorking(false);
+      setOcrProgress("");
     }
   };
 
@@ -298,6 +508,24 @@ export default function PdfTools({
                 <Trash2 size={19} />
               ) : isOrganize ? (
                 <Files size={19} />
+              ) : isRotate ? (
+                <RotateCw size={19} />
+              ) : isWatermark ? (
+                <Stamp size={19} />
+              ) : isPageNumbers ? (
+                <Hash size={19} />
+              ) : isImageToPdf || isPdfToJpg ? (
+                <Image size={19} />
+              ) : isEdit ? (
+                <PenLine size={19} />
+              ) : isCompare ? (
+                <GitCompareArrows size={19} />
+              ) : isHtmlToPdf ? (
+                <FileType2 size={19} />
+              ) : isProtect ? (
+                <ShieldCheck size={19} />
+              ) : isUnlock ? (
+                <LockKeyhole size={19} />
               ) : (
                 <FileType2 size={19} />
               )}
@@ -312,7 +540,47 @@ export default function PdfTools({
                       ? "Remove a page"
                       : isOrganize
                         ? "Organize PDF"
-                        : "PDF to Word"}
+                        : isSplit
+                          ? "Split PDF"
+                          : isRotate
+                            ? "Rotate PDF"
+                            : isWatermark
+                              ? "Watermark PDF"
+                              : isPageNumbers
+                                ? "Add page numbers"
+                                : isPdfToJpg
+                                  ? "PDF to JPG"
+                                    : isPdfToPptx
+                                      ? "PDF to PowerPoint"
+                                  : isScan
+                                    ? "Scan to PDF"
+                                    : isImageToPdf
+                                      ? "JPG to PDF"
+                                    : isRepair
+                                      ? "Repair PDF"
+                                      : isEdit
+                                        ? "Edit PDF"
+                                        : isPdfToExcel
+                                          ? "PDF to Excel"
+                                      : isCompare
+                                            ? "Compare PDFs"
+                                      : isHtmlToPdf
+                                        ? "HTML to PDF"
+                                        : isCompress
+                                          ? "Compress PDF"
+                                          : isProtect
+                                            ? "Protect PDF"
+                                            : isUnlock
+                                              ? "Unlock PDF"
+                                              : isWordPdf
+                                                ? "Word to PDF"
+                                                : isPowerPointPdf
+                                                  ? "PowerPoint to PDF"
+                                                  : isExcelPdf
+                                                    ? "Excel to PDF"
+                                                    : isOcr
+                                                      ? "OCR PDF"
+                                              : "PDF to Word"}
               </h2>
               <p>
                 {isMerge
@@ -323,7 +591,47 @@ export default function PdfTools({
                       ? "Choose a page to remove, then preview the edited PDF."
                       : isOrganize
                         ? "Add PDFs, arrange or remove pages, then preview the result."
-                        : "Turn the text in a PDF into an editable Word document."}
+                        : isSplit
+                          ? "Create a separate PDF file for every page."
+                          : isRotate
+                            ? "Rotate every page and save a new copy."
+                            : isWatermark
+                              ? "Add a light text watermark to every page."
+                              : isPageNumbers
+                                ? "Add page numbers to every page in this PDF."
+                                : isPdfToJpg
+                                  ? "Export every page as a high-quality JPG image."
+                                  : isPdfToPptx
+                                    ? "Export each PDF page as a slide image in PowerPoint."
+                                  : isScan
+                                    ? "Capture or choose document photos and combine them into a PDF."
+                                    : isImageToPdf
+                                      ? "Combine JPG or PNG images into one PDF."
+                                    : isRepair
+                                      ? "Rebuild the PDF structure and save a fresh copy."
+                                      : isEdit
+                                        ? "Add a text label to every page and save an edited copy."
+                                        : isPdfToExcel
+                                          ? "Export selectable PDF text to a CSV file for Excel."
+                                          : isCompare
+                                            ? "Compare selectable text across two PDF files."
+                                            : isHtmlToPdf
+                                              ? "Write or paste HTML, then save it as a PDF from print preview."
+                                              : isCompress
+                                                ? "Optimize PDF streams without flattening or rasterizing page content."
+                                                : isProtect
+                                                  ? "Encrypt the PDF with AES-256 passwords. Keep your passwords safe."
+                                                  : isUnlock
+                                                    ? "Remove password protection using a password you know."
+                                                    : isWordPdf
+                                                      ? "Convert a DOCX document using browser print settings."
+                                                      : isPowerPointPdf
+                                                        ? "Convert a PPTX presentation with one slide per page."
+                                                        : isExcelPdf
+                                                          ? "Convert XLSX sheets into printable tables."
+                                                          : isOcr
+                                                            ? "Recognize scanned English text and add a searchable text layer."
+                                                : "Turn the text in a PDF into an editable Word document."}
               </p>
             </div>
           </div>
@@ -336,8 +644,17 @@ export default function PdfTools({
           <input
             ref={inputRef}
             type="file"
-            accept="application/pdf,.pdf"
-            multiple={isMerge || isOrganize}
+            accept={isImageToPdf
+              ? "image/jpeg,image/png,.jpg,.jpeg,.png"
+              : isWordPdf
+                ? ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                : isPowerPointPdf
+                  ? ".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                  : isExcelPdf
+                    ? ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    : "application/pdf,.pdf"}
+            capture={isScan ? "environment" : undefined}
+            multiple={isMerge || isOrganize || isImageToPdf || isCompare}
             hidden
             onChange={(event) => {
               addFiles(event.target.files);
@@ -346,6 +663,7 @@ export default function PdfTools({
           />
           <button
             className="tool-file-picker"
+            hidden={isHtmlToPdf}
             onClick={() => inputRef.current?.click()}
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
@@ -357,22 +675,107 @@ export default function PdfTools({
               <FileUp size={19} />
             </span>
             <strong>
-              {files.length ? "Add more PDFs" : "Choose PDF files"}
+              {files.length
+                ? isImageToPdf
+                  ? "Add more images"
+                  : isCompare
+                    ? "Choose the second PDF"
+                    : "Add more PDFs"
+                : isImageToPdf
+                  ? "Choose JPG or PNG images"
+                  : isWordPdf
+                    ? "Choose a Word document (.docx)"
+                    : isPowerPointPdf
+                      ? "Choose a PowerPoint file (.pptx)"
+                      : isExcelPdf
+                        ? "Choose a spreadsheet (.xlsx)"
+                  : "Choose PDF files"}
             </strong>
             <span>
               {isMerge
                 ? "Select two or more files, or drop them here"
-                : isOrganize
-                  ? "Select PDF documents to add their pages"
-                  : "Select one file, or drop it here"}
+                : isImageToPdf
+                  ? "Select one or more images, or drop them here"
+                  : isCompare
+                    ? "Select two PDF versions to compare"
+                    : isOrganize
+                      ? "Select PDF documents to add their pages"
+                      : "Select one file, or drop it here"}
             </span>
           </button>
+          {isHtmlToPdf && (
+            <label className="tool-option-field html-content-field">
+              <span>HTML content</span>
+              <textarea value={htmlContent} onChange={(event) => setHtmlContent(event.target.value)} rows={12} spellCheck={false} />
+            </label>
+          )}
+          {isRotate && (
+            <label className="tool-option-field">
+              <span>Rotate pages</span>
+              <select value={rotationDegrees} onChange={(event) => setRotationDegrees(Number(event.target.value))}>
+                <option value={90}>90° clockwise</option>
+                <option value={180}>180°</option>
+                <option value={270}>270° clockwise</option>
+              </select>
+            </label>
+          )}
+          {isWatermark && (
+            <label className="tool-option-field">
+              <span>Watermark text</span>
+              <input value={watermarkText} maxLength={60} onChange={(event) => setWatermarkText(event.target.value)} placeholder="Enter watermark text" />
+            </label>
+          )}
+          {isEdit && (
+            <label className="tool-option-field">
+              <span>Text to add</span>
+              <input value={editText} maxLength={120} onChange={(event) => setEditText(event.target.value)} placeholder="Enter text to place on each page" />
+            </label>
+          )}
+          {isCompress && (
+            <>
+              <label className="tool-option-field">
+                <span>Compression level</span>
+                <select value={compressionLevel} onChange={(event) => setCompressionLevel(event.target.value as CompressionLevel)}>
+                  <option value="clear">Clear · best readability</option>
+                  <option value="balanced">Balanced · smaller with good detail</option>
+                  <option value="smallest">Smallest file · reduced detail</option>
+                </select>
+                <small>Higher clarity keeps small text easier to read. Compressed pages are images, so text won’t be selectable or searchable.</small>
+              </label>
+              {isCompress && working && <p className="tool-message" role="status">{compressionProgress}</p>}
+            </>
+          )}
+          {isProtect && (
+            <>
+              <div className="tool-option-fields">
+                <label className="tool-option-field">
+                  <span>Open password</span>
+                  <input type="password" autoComplete="new-password" minLength={8} value={userPassword} onChange={(event) => setUserPassword(event.target.value)} placeholder="At least 8 characters" />
+                </label>
+                <label className="tool-option-field">
+                  <span>Owner password</span>
+                  <input type="password" autoComplete="new-password" minLength={8} value={ownerPassword} onChange={(event) => setOwnerPassword(event.target.value)} placeholder="At least 8 characters" />
+                </label>
+              </div>
+              <p className="tool-hint">Files and passwords are processed on this device. AES-256 encryption is used for the new copy.</p>
+            </>
+          )}
+          {isUnlock && (
+            <label className="tool-option-field">
+              <span>Current PDF password</span>
+              <input type="password" autoComplete="current-password" value={userPassword} onChange={(event) => setUserPassword(event.target.value)} placeholder="Enter the password you know" />
+            </label>
+          )}
           {isWord && (
             <p className="tool-hint">
               Selectable text is converted to editable Word content. Scanned
               pages and complex page layouts may need adjustments.
             </p>
           )}
+          {isOcr && (
+            <p className="tool-hint">The first run downloads an English OCR model. Your PDF pages are recognized and rebuilt locally as a searchable copy.</p>
+          )}
+          {isOcr && working && <p className="tool-message" role="status">{ocrProgress}</p>}
 
           {files.length > 0 && !isOrganize && (
             <div className="tool-file-list">
@@ -439,7 +842,7 @@ export default function PdfTools({
           {isOrganize && arrangedPages.length > 0 && (
             <div className="organize-pages">
               <div className="tool-file-list-heading">
-                <span>PAGE ORDER Â· {arrangedPages.length}</span>
+                <span>PAGE ORDER · {arrangedPages.length}</span>
                 <span>Drag pages or use arrows to arrange</span>
               </div>
               <div className="organize-page-list">
@@ -626,7 +1029,7 @@ export default function PdfTools({
           )}
           {complete && (
             <p className="tool-message tool-success">
-              <Check size={15} /> Done. Your download is ready.
+              <Check size={15} /> {resultMessage || "Done. Your download is ready."}
             </p>
           )}
         </div>
@@ -637,10 +1040,14 @@ export default function PdfTools({
             className="button-primary"
             disabled={
               working ||
-              !files.length ||
-              (isMerge && files.length < 2) ||
+              (!files.length && !isHtmlToPdf) ||
+              (isHtmlToPdf && !htmlContent.trim()) ||
+              ((isMerge || isCompare) && files.length < 2) ||
               (isOrganize && arrangedPages.length === 0) ||
               (isSign && signatureMode === "draw" && !signatureDrawn) ||
+              (isEdit && !editText.trim()) ||
+              (isProtect && (userPassword.trim().length < 8 || ownerPassword.trim().length < 8)) ||
+              (isUnlock && !userPassword.trim()) ||
               (isSign && signatureMode === "type" && !signatureText.trim()) ||
               (isRemove && pageNumber < 1)
             }
@@ -654,6 +1061,28 @@ export default function PdfTools({
               <Signature size={16} />
             ) : isOrganize ? (
               <Files size={16} />
+            ) : isSplit ? (
+              <Files size={16} />
+            ) : isRotate ? (
+              <RotateCw size={16} />
+            ) : isWatermark ? (
+              <Stamp size={16} />
+            ) : isPageNumbers ? (
+              <Hash size={16} />
+            ) : isImageToPdf || isPdfToJpg ? (
+              <Image size={16} />
+            ) : isEdit ? (
+              <PenLine size={16} />
+            ) : isCompare ? (
+              <GitCompareArrows size={16} />
+            ) : isProtect ? (
+              <ShieldCheck size={16} />
+            ) : isUnlock ? (
+              <LockKeyhole size={16} />
+            ) : isOfficeToPdf ? (
+              <FileType2 size={16} />
+            ) : isCompress ? (
+              <FileType2 size={16} />
             ) : (
               <FileType2 size={16} />
             )}
@@ -667,7 +1096,39 @@ export default function PdfTools({
                     ? "Preview edited PDF"
                     : isOrganize
                       ? "Preview organized PDF"
-                      : "Convert to Word"}
+                  : isSplit
+                    ? "Split into pages"
+                    : isPdfToJpg
+                      ? "Convert to JPG"
+                      : isPdfToPptx
+                        ? "Convert to PowerPoint"
+                      : isRotate
+                        ? "Preview rotated PDF"
+                        : isWatermark
+                          ? "Preview watermarked PDF"
+                          : isPageNumbers
+                            ? "Preview numbered PDF"
+                            : isImageToPdf
+                              ? "Preview new PDF"
+                              : isRepair
+                                ? "Preview repaired PDF"
+                                : isEdit
+                                  ? "Preview edited PDF"
+                                  : isPdfToExcel
+                                    ? "Export CSV for Excel"
+                                    : isCompare
+                                      ? "Compare PDFs"
+                                      : isPdfToPptx
+                                        ? "Export PowerPoint"
+                                      : isCompress
+                                        ? "Compress PDF"
+                                        : isProtect
+                                          ? "Protect PDF"
+                                          : isUnlock
+                                            ? "Unlock PDF"
+                                            : isOfficeToPdf
+                                              ? "Open print preview"
+                                      : "Convert to Word"}
           </button>
         </footer>
       </main>
@@ -695,9 +1156,28 @@ export default function PdfTools({
                       ? "Edited PDF preview"
                       : isOrganize
                         ? "Organized PDF preview"
-                        : "Merged PDF preview"}
+                        : isRotate
+                          ? "Rotated PDF preview"
+                          : isWatermark
+                            ? "Watermarked PDF preview"
+                            : isPageNumbers
+                              ? "Numbered PDF preview"
+                              : isImageToPdf
+                                ? "Images PDF preview"
+                                : isRepair
+                                  ? "Repaired PDF preview"
+                              : isEdit
+                                ? "Edited PDF preview"
+                              : isCompress
+                                ? "Compressed PDF preview"
+                              : isProtect
+                                ? "Protected PDF preview"
+                              : isUnlock
+                                ? "Unlocked PDF preview"
+                                  : "Merged PDF preview"}
                 </h2>
                 <span>{preview.filename}</span>
+                {isCompress && resultMessage && <span>{resultMessage}</span>}
               </div>
               <button
                 className="icon-button"

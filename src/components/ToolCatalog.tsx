@@ -63,13 +63,15 @@ const tools: ToolEntry[] = [
     description: "Separate selected pages into independent PDF files.",
     category: "Organize PDF",
     icon: Grid2X2,
+    available: "split",
   },
   {
     id: "compress",
     name: "Compress PDF",
-    description: "Reduce file size while keeping the document readable.",
+    description: "Losslessly optimize PDF streams while preserving page content.",
     category: "Organize PDF",
     icon: FileText,
+    available: "compress",
   },
   {
     id: "pdf-word",
@@ -82,44 +84,50 @@ const tools: ToolEntry[] = [
   {
     id: "pdf-powerpoint",
     name: "PDF to PowerPoint",
-    description: "Turn PDF pages into an editable slide deck.",
+    description: "Turn PDF pages into image-based PowerPoint slides.",
     category: "Convert from PDF",
     icon: FileType2,
+    available: "pdf-pptx",
   },
   {
     id: "pdf-excel",
     name: "PDF to Excel",
-    description: "Extract tables and data from a PDF into a spreadsheet.",
+    description: "Export selectable PDF text to a CSV file for Excel.",
     category: "Convert from PDF",
     icon: FileSpreadsheet,
+    available: "pdf-excel",
   },
   {
     id: "word-pdf",
     name: "Word to PDF",
-    description: "Convert DOC and DOCX documents into PDFs.",
+    description: "Prepare a DOCX document for saving as a PDF.",
     category: "Convert to PDF",
     icon: FileText,
+    available: "word-pdf",
   },
   {
     id: "powerpoint-pdf",
     name: "PowerPoint to PDF",
-    description: "Convert PPT and PPTX presentations into PDFs.",
+    description: "Prepare a PPTX presentation for saving as a PDF.",
     category: "Convert to PDF",
     icon: FileType2,
+    available: "powerpoint-pdf",
   },
   {
     id: "excel-pdf",
     name: "Excel to PDF",
-    description: "Convert spreadsheets into easy-to-share PDFs.",
+    description: "Prepare an XLSX spreadsheet for saving as a PDF.",
     category: "Convert to PDF",
     icon: Table2,
+    available: "excel-pdf",
   },
   {
     id: "edit",
     name: "Edit PDF",
-    description: "Add text, images, shapes, and annotations.",
+    description: "Place a text label on each page.",
     category: "Edit PDF",
     icon: PenLine,
+    available: "edit",
   },
   {
     id: "pdf-jpg",
@@ -127,6 +135,7 @@ const tools: ToolEntry[] = [
     description: "Convert PDF pages to images or extract embedded images.",
     category: "Convert from PDF",
     icon: FileImage,
+    available: "pdf-jpg",
   },
   {
     id: "jpg-pdf",
@@ -134,6 +143,7 @@ const tools: ToolEntry[] = [
     description: "Create a PDF from images and set their order.",
     category: "Convert to PDF",
     icon: Image,
+    available: "jpg-pdf",
   },
   {
     id: "sign",
@@ -149,6 +159,7 @@ const tools: ToolEntry[] = [
     description: "Stamp text or an image over PDF pages.",
     category: "Edit PDF",
     icon: Stamp,
+    available: "watermark",
   },
   {
     id: "rotate",
@@ -156,6 +167,7 @@ const tools: ToolEntry[] = [
     description: "Rotate pages in one or more PDF files.",
     category: "Organize PDF",
     icon: RotateCw,
+    available: "rotate",
   },
   {
     id: "html-pdf",
@@ -163,6 +175,7 @@ const tools: ToolEntry[] = [
     description: "Convert HTML content into a PDF document.",
     category: "Convert to PDF",
     icon: Code2,
+    available: "html-pdf",
   },
   {
     id: "unlock",
@@ -171,6 +184,7 @@ const tools: ToolEntry[] = [
       "Remove password security from a PDF you are allowed to access.",
     category: "Other tools",
     icon: LockKeyhole,
+    available: "unlock",
   },
   {
     id: "protect",
@@ -178,6 +192,7 @@ const tools: ToolEntry[] = [
     description: "Encrypt a PDF with a password.",
     category: "Other tools",
     icon: ShieldCheck,
+    available: "protect",
   },
   {
     id: "organize",
@@ -200,6 +215,7 @@ const tools: ToolEntry[] = [
     description: "Try to recover pages from a damaged PDF.",
     category: "Other tools",
     icon: Wrench,
+    available: "repair",
   },
   {
     id: "page-numbers",
@@ -207,6 +223,7 @@ const tools: ToolEntry[] = [
     description: "Add page numbers with adjustable placement and style.",
     category: "Edit PDF",
     icon: Table2,
+    available: "page-numbers",
   },
   {
     id: "scan",
@@ -214,6 +231,7 @@ const tools: ToolEntry[] = [
     description: "Capture document pages with a device camera.",
     category: "Other tools",
     icon: ScanLine,
+    available: "scan",
   },
   {
     id: "ocr",
@@ -221,6 +239,7 @@ const tools: ToolEntry[] = [
     description: "Make scanned pages searchable and selectable.",
     category: "Other tools",
     icon: ScanLine,
+    available: "ocr",
   },
   {
     id: "compare",
@@ -228,6 +247,7 @@ const tools: ToolEntry[] = [
     description: "Compare two versions and spot their differences.",
     category: "Other tools",
     icon: Sparkles,
+    available: "compare",
   },
 ];
 

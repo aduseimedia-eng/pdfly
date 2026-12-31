@@ -1,4 +1,5 @@
 import type { PDFPage, TransformationMatrix } from "pdf-lib";
+import { strFromU8, unzipSync } from "fflate";
 import { pdfjsAssetOptions } from "./pdfjsOptions";
 
 export async function mergePdfFiles(files: File[]): Promise<Blob> {
@@ -82,6 +83,498 @@ export async function removePdfPage(
   pdf.removePage(pageNumber - 1);
   const bytes = await pdf.save();
   return new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
+}
+
+const toPdfBlob = (bytes: Uint8Array) =>
+  new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
+
+export async function splitPdfIntoPages(file: File): Promise<Blob[]> {
+  const { PDFDocument } = await import("pdf-lib");
+  const source = await PDFDocument.load(await file.arrayBuffer());
+  const outputs: Blob[] = [];
+  for (let index = 0; index < source.getPageCount(); index += 1) {
+    const output = await PDFDocument.create();
+    const [page] = await output.copyPages(source, [index]);
+    output.addPage(page);
+    outputs.push(toPdfBlob(await output.save()));
+  }
+  return outputs;
+}
+
+export async function rotatePdf(file: File, degrees: number): Promise<Blob> {
+  const { PDFDocument, degrees: pdfDegrees } = await import("pdf-lib");
+  const pdf = await PDFDocument.load(await file.arrayBuffer());
+  for (const page of pdf.getPages()) {
+    const angle = (page.getRotation().angle + degrees) % 360;
+    page.setRotation(pdfDegrees(angle));
+  }
+  return toPdfBlob(await pdf.save());
+}
+
+export async function watermarkPdf(file: File, text: string): Promise<Blob> {
+  const { PDFDocument, StandardFonts, rgb, degrees } = await import("pdf-lib");
+  const pdf = await PDFDocument.load(await file.arrayBuffer());
+  const font = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const label = text.trim();
+  if (!label) throw new Error("Enter watermark text first.");
+  for (const page of pdf.getPages()) {
+    const { width, height } = page.getSize();
+    const size = Math.max(24, Math.min(width, height) * 0.075);
+    const textWidth = font.widthOfTextAtSize(label, size);
+    page.drawText(label, {
+      x: (width - textWidth) / 2,
+      y: height / 2,
+      size,
+      font,
+      rotate: degrees(-35),
+      color: rgb(0.35, 0.3, 0.48),
+      opacity: 0.22,
+    });
+  }
+  return toPdfBlob(await pdf.save());
+}
+
+export async function numberPdfPages(file: File): Promise<Blob> {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const pdf = await PDFDocument.load(await file.arrayBuffer());
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const pages = pdf.getPages();
+  pages.forEach((page, index) => {
+    const label = `${index + 1} / ${pages.length}`;
+    const size = 10;
+    const { width } = page.getSize();
+    page.drawText(label, {
+      x: (width - font.widthOfTextAtSize(label, size)) / 2,
+      y: 20,
+      size,
+      font,
+      color: rgb(0.35, 0.35, 0.38),
+    });
+  });
+  return toPdfBlob(await pdf.save());
+}
+
+export async function repairPdf(file: File): Promise<Blob> {
+  const { PDFDocument } = await import("pdf-lib");
+  const pdf = await PDFDocument.load(await file.arrayBuffer());
+  return toPdfBlob(await pdf.save({ useObjectStreams: true }));
+}
+
+export async function convertPdfToJpg(
+  file: File,
+  quality = 0.9,
+  scale = 1.6,
+): Promise<Array<{ blob: Blob; filename: string }>> {
+  const [pdfjs, worker] = await Promise.all([
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  const pdf = await pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    ...pdfjsAssetOptions,
+  }).promise;
+  const baseName = file.name.replace(/\.pdf$/i, "") || "document";
+  const outputs: Array<{ blob: Blob; filename: string }> = [];
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("Could not prepare a page image.");
+    await page.render({ canvas, canvasContext: context, viewport }).promise;
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (result) => result ? resolve(result) : reject(new Error("Could not export this page as JPG.")),
+        "image/jpeg",
+        quality,
+      ),
+    );
+    outputs.push({
+      blob,
+      filename: `${baseName}-page-${String(pageNumber).padStart(2, "0")}.jpg`,
+    });
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  return outputs;
+}
+
+export async function processPdfSecurity(
+  file: File,
+  operation: "compress" | "protect" | "unlock",
+  passwords: { userPassword?: string; ownerPassword?: string } = {},
+): Promise<Blob> {
+  const bytes = await file.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./qpdf.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (event: MessageEvent<{ bytes?: ArrayBuffer; error?: string }>) => {
+      worker.terminate();
+      if (event.data.error) {
+        reject(new Error(event.data.error));
+        return;
+      }
+      if (!event.data.bytes) {
+        reject(new Error("PDF processing did not return an output file."));
+        return;
+      }
+      resolve(new Blob([event.data.bytes], { type: "application/pdf" }));
+    };
+    worker.onerror = (event) => {
+      worker.terminate();
+      reject(new Error(event.message || "Could not process this PDF."));
+    };
+    worker.postMessage({ operation, bytes, ...passwords }, [bytes]);
+  });
+}
+
+export type CompressionLevel = "clear" | "balanced" | "smallest";
+
+export async function compressPdf(
+  file: File,
+  level: CompressionLevel = "clear",
+  onProgress?: (current: number, total: number) => void,
+): Promise<Blob> {
+  let optimized: Blob;
+  try {
+    optimized = await processPdfSecurity(file, "compress");
+  } catch {
+    optimized = file;
+  }
+  const [pdfjs, worker] = await Promise.all([
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  const source = await pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    ...pdfjsAssetOptions,
+  }).promise;
+  const { PDFDocument } = await import("pdf-lib");
+  const output = await PDFDocument.create();
+  const settings = {
+    clear: { dpi: 220, quality: 0.9 },
+    balanced: { dpi: 160, quality: 0.8 },
+    smallest: { dpi: 105, quality: 0.62 },
+  } satisfies Record<CompressionLevel, { dpi: number; quality: number }>;
+  const { dpi, quality } = settings[level];
+
+  for (let pageNumber = 1; pageNumber <= source.numPages; pageNumber += 1) {
+    onProgress?.(pageNumber, source.numPages);
+    const page = await source.getPage(pageNumber);
+    const scale = dpi / 72;
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("Could not prepare a page for compression.");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvas, canvasContext: context, viewport }).promise;
+    const jpeg = await new Promise<Uint8Array>((resolve, reject) =>
+      canvas.toBlob(
+        async (blob) => {
+          if (!blob) {
+            reject(new Error("Could not encode a compressed PDF page."));
+            return;
+          }
+          resolve(new Uint8Array(await blob.arrayBuffer()));
+        },
+        "image/jpeg",
+        quality,
+      ),
+    );
+    const image = await output.embedJpg(jpeg);
+    const outputPage = output.addPage([viewport.width / scale, viewport.height / scale]);
+    outputPage.drawImage(image, {
+      x: 0,
+      y: 0,
+      width: viewport.width / scale,
+      height: viewport.height / scale,
+    });
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+
+  const rasterized = toPdfBlob(await output.save({ useObjectStreams: true }));
+  if (rasterized.size < optimized.size && rasterized.size < file.size) return rasterized;
+  return optimized;
+}
+
+export async function protectPdf(file: File, userPassword: string, ownerPassword: string): Promise<Blob> {
+  return processPdfSecurity(file, "protect", { userPassword, ownerPassword });
+}
+
+export async function unlockPdf(file: File, password: string): Promise<Blob> {
+  return processPdfSecurity(file, "unlock", { userPassword: password });
+}
+
+export async function convertWordToHtml(file: File): Promise<string> {
+  const module = await import("mammoth");
+  const mammoth = module.default;
+  const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+  const parsed = new DOMParser().parseFromString(result.value, "text/html");
+  parsed.querySelectorAll("script, iframe, object, embed, form").forEach((node) => node.remove());
+  parsed.querySelectorAll("*").forEach((element) => {
+    for (const attribute of Array.from(element.attributes)) {
+      if (/^on/i.test(attribute.name)) element.removeAttribute(attribute.name);
+      if (["href", "src"].includes(attribute.name.toLowerCase()) && /^\s*javascript:/i.test(attribute.value)) {
+        element.removeAttribute(attribute.name);
+      }
+    }
+  });
+  return parsed.body.innerHTML;
+}
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;");
+
+export async function convertExcelToHtml(file: File): Promise<string> {
+  const archive = unzipSync(new Uint8Array(await file.arrayBuffer()));
+  const readXml = (path: string) => {
+    const bytes = archive[path];
+    return bytes ? new DOMParser().parseFromString(strFromU8(bytes), "application/xml") : null;
+  };
+  const workbook = readXml("xl/workbook.xml");
+  const relationships = readXml("xl/_rels/workbook.xml.rels");
+  if (!workbook || !relationships) throw new Error("This workbook does not contain readable sheets.");
+  const relTargets = new Map<string, string>();
+  relationships.querySelectorAll("Relationship").forEach((item) => {
+    relTargets.set(item.getAttribute("Id") ?? "", item.getAttribute("Target") ?? "");
+  });
+  const shared = readXml("xl/sharedStrings.xml");
+  const strings = shared
+    ? Array.from(shared.querySelectorAll("si")).map((item) =>
+        Array.from(item.querySelectorAll("t")).map((part) => part.textContent ?? "").join(""),
+      )
+    : [];
+  const sheets = Array.from(workbook.querySelectorAll("sheet"));
+  const content = sheets.map((sheet) => {
+    const id = sheet.getAttribute("r:id") ?? sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") ?? "";
+    const target = relTargets.get(id);
+    if (!target) return "";
+    const path = target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
+    const sheetXml = readXml(path);
+    if (!sheetXml) return "";
+    const rows = Array.from(sheetXml.querySelectorAll("sheetData > row")).map((row) => {
+      const cells = Array.from(row.querySelectorAll("c")).map((cell) => {
+        const type = cell.getAttribute("t");
+        const raw = cell.querySelector("v")?.textContent ?? "";
+        const value = type === "s" ? strings[Number(raw)] ?? "" : type === "inlineStr"
+          ? Array.from(cell.querySelectorAll("t")).map((part) => part.textContent ?? "").join("")
+          : raw;
+        return `<td>${escapeHtml(value)}</td>`;
+      });
+      return `<tr>${cells.join("")}</tr>`;
+    });
+    return `<section class="sheet"><h2>${escapeHtml(sheet.getAttribute("name") ?? "Sheet")}</h2><table>${rows.join("")}</table></section>`;
+  });
+  return content.join("");
+}
+
+export async function convertPowerPointToHtml(file: File): Promise<string> {
+  const { renderToHtmlString } = await import("@meshesha/pptxjs");
+  return renderToHtmlString(await file.arrayBuffer());
+}
+
+export async function createSearchableOcrPdf(
+  file: File,
+  onProgress?: (current: number, total: number) => void,
+): Promise<Blob> {
+  const [{ createWorker }, pdfjs, workerUrl, { PDFDocument, StandardFonts }] = await Promise.all([
+    import("tesseract.js"),
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+    import("pdf-lib"),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl.default;
+  const source = await pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    ...pdfjsAssetOptions,
+  }).promise;
+  const worker = await createWorker("eng");
+  const output = await PDFDocument.create();
+  const font = await output.embedFont(StandardFonts.Helvetica);
+  try {
+    for (let number = 1; number <= source.numPages; number += 1) {
+      onProgress?.(number, source.numPages);
+      const page = await source.getPage(number);
+      const scale = 1.5;
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext("2d", { alpha: false });
+      if (!context) throw new Error("Could not prepare this page for OCR.");
+      await page.render({ canvas, canvasContext: context, viewport }).promise;
+      const recognition = await worker.recognize(canvas);
+      const imageBytes = await new Promise<ArrayBuffer>((resolve, reject) =>
+        canvas.toBlob((blob) => {
+          if (!blob) reject(new Error("Could not prepare the OCR page image."));
+          else void blob.arrayBuffer().then(resolve, reject);
+        }, "image/jpeg", 0.9),
+      );
+      const image = await output.embedJpg(new Uint8Array(imageBytes));
+      const outputPage = output.addPage([viewport.width / scale, viewport.height / scale]);
+      outputPage.drawImage(image, {
+        x: 0,
+        y: 0,
+        width: outputPage.getWidth(),
+        height: outputPage.getHeight(),
+      });
+      const words = (recognition.data.blocks ?? []).flatMap((block) =>
+        block.paragraphs.flatMap((paragraph) => paragraph.lines.flatMap((line) => line.words)),
+      );
+      for (const word of words) {
+        const text = word.text.trim();
+        if (!text) continue;
+        const size = Math.max(4, (word.bbox.y1 - word.bbox.y0) / scale);
+        outputPage.drawText(text, {
+          x: word.bbox.x0 / scale,
+          y: outputPage.getHeight() - word.bbox.y1 / scale,
+          size,
+          font,
+          opacity: 0,
+        });
+      }
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  } finally {
+    await worker.terminate();
+  }
+  return toPdfBlob(await output.save({ useObjectStreams: true }));
+}
+
+export async function convertPdfToPowerPoint(file: File): Promise<Blob> {
+  const [{ default: PptxGenJS }, pages] = await Promise.all([
+    import("pptxgenjs"),
+    convertPdfToJpg(file, 0.92, 1.8),
+  ]);
+  const deck = new PptxGenJS();
+  deck.layout = "LAYOUT_WIDE";
+  deck.author = "PDFly";
+  deck.subject = `Slides created from ${file.name}`;
+  for (const page of pages) {
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("Could not prepare a slide image."));
+      reader.readAsDataURL(page.blob);
+    });
+    const bitmap = await createImageBitmap(page.blob);
+    const slideWidth = 13.333;
+    const slideHeight = 7.5;
+    const scale = Math.min(slideWidth / bitmap.width, slideHeight / bitmap.height);
+    const width = bitmap.width * scale;
+    const height = bitmap.height * scale;
+    const slide = deck.addSlide();
+    slide.background = { color: "F2F3F5" };
+    slide.addImage({
+      data,
+      x: (slideWidth - width) / 2,
+      y: (slideHeight - height) / 2,
+      w: width,
+      h: height,
+    });
+    bitmap.close();
+  }
+  const output = await deck.write({ outputType: "blob" });
+  return output instanceof Blob
+    ? output
+    : new Blob([output as BlobPart], {
+        type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      });
+}
+
+export async function imagesToPdf(files: File[]): Promise<Blob> {
+  if (!files.length) throw new Error("Choose at least one JPG or PNG image.");
+  const { PDFDocument } = await import("pdf-lib");
+  const pdf = await PDFDocument.create();
+  for (const file of files) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const isPng = file.type === "image/png" || file.name.toLowerCase().endsWith(".png");
+    const image = isPng ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
+    const page = pdf.addPage([image.width, image.height]);
+    page.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
+  }
+  return toPdfBlob(await pdf.save());
+}
+
+async function getPdfPageText(file: File): Promise<string[]> {
+  const [pdfjs, worker] = await Promise.all([
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  const pdf = await pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    ...pdfjsAssetOptions,
+  }).promise;
+  const pages: string[] = [];
+  for (let number = 1; number <= pdf.numPages; number += 1) {
+    const page = await pdf.getPage(number);
+    const content = await page.getTextContent();
+    pages.push(
+      content.items
+        .filter((item): item is typeof item & { str: string } => "str" in item)
+        .map((item) => item.str)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    );
+  }
+  return pages;
+}
+
+export async function addTextToPdf(file: File, text: string): Promise<Blob> {
+  const label = text.trim();
+  if (!label) throw new Error("Enter text to add to the PDF.");
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const pdf = await PDFDocument.load(await file.arrayBuffer());
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  for (const page of pdf.getPages()) {
+    const { width, height } = page.getSize();
+    const size = 16;
+    const textWidth = font.widthOfTextAtSize(label, size);
+    page.drawText(label, {
+      x: Math.max(24, (width - textWidth) / 2),
+      y: height / 2,
+      size,
+      font,
+      color: rgb(0.12, 0.12, 0.14),
+    });
+  }
+  return toPdfBlob(await pdf.save());
+}
+
+export async function convertPdfToCsv(file: File): Promise<Blob> {
+  const pages = await getPdfPageText(file);
+  const csv = ["Page,Text", ...pages.flatMap((text, index) => {
+    const escaped = text.replace(/"/g, '""');
+    return [`${index + 1},"${escaped}"`];
+  })].join("\r\n");
+  return new Blob([csv], { type: "text/csv;charset=utf-8" });
+}
+
+export async function comparePdfFiles(
+  first: File,
+  second: File,
+): Promise<string> {
+  const [left, right] = await Promise.all([
+    getPdfPageText(first),
+    getPdfPageText(second),
+  ]);
+  const count = Math.max(left.length, right.length);
+  const changed: number[] = [];
+  for (let index = 0; index < count; index += 1) {
+    if ((left[index] ?? "") !== (right[index] ?? "")) changed.push(index + 1);
+  }
+  if (!changed.length) return `The extracted text matches across all ${count} pages.`;
+  return `Compared ${left.length} and ${right.length} pages. Text differs on ${changed.length} page${changed.length === 1 ? "" : "s"}: ${changed.join(", ")}.`;
 }
 
 export async function organizePdfPages(
