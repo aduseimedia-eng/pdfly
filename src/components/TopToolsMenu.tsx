@@ -31,9 +31,7 @@ export default function TopToolsMenu({
   return (
     <div
       className={`top-tools-menu ${reader ? "reader-tools-menu" : ""} ${open ? "menu-open" : ""}`}
-      onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
           setOpen(false);
@@ -42,6 +40,7 @@ export default function TopToolsMenu({
     >
       <button
         className={reader ? "reader-tools-link" : "top-nav-tool"}
+        aria-label="PDF tools"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}

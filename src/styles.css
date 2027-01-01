@@ -4311,3 +4311,142 @@ input:focus-visible {
 .pdf-text-layer ::selection { background: rgb(74 115 246 / 35%); color: transparent; }
 .pdf-text-layer .search-highlight { background: rgb(255 219 59 / 55%); color: transparent; }
 .pdf-text-layer .search-highlight.selected { background: rgb(255 150 25 / 70%); }
+
+/* Reader workspace */
+.reader-screen { background: #f4f2f8; color: #292637; }
+.reader-topbar {
+  height: 74px;
+  flex-basis: 74px;
+  padding: 0 28px;
+  background: #fff;
+  border-bottom: 1px solid #e9e6ee;
+}
+.reader-file { min-width: 0; gap: 14px; }
+.reader-top-actions { gap: 10px; }
+.reader-topbar .icon-button, .reader-toolbar .icon-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: #696478;
+}
+.reader-topbar .icon-button:hover, .reader-toolbar .icon-button:hover { background: #f1eef8; color: #6c4ac7; }
+.reader-topbar .back-button { border: 1px solid #e8e4ef; color: #403a50; }
+.reader-file-icon {
+  width: 38px;
+  height: 42px;
+  border: 1px solid #e1d6fa;
+  border-radius: 8px;
+  background: #f1eaff;
+  color: #6e4ac9;
+}
+.reader-file-icon:before { border-left-width: 8px; border-bottom-width: 8px; }
+.reader-file-icon span { font-size: 8px; }
+.reader-filename { gap: 5px; min-width: 0; }
+.reader-filename strong { font-size: 14px; font-weight: 700; color: #292637; }
+.reader-filename span { font-size: 11px; color: #898393; }
+.reader-toolbar {
+  height: 62px;
+  flex-basis: 62px;
+  gap: 10px;
+  padding: 0 24px;
+  background: #fff;
+  border-bottom: 1px solid #e8e4ef;
+}
+.reader-toolbar .tool-text-button {
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: #625b70;
+  font-size: 12px;
+  font-weight: 600;
+}
+.reader-toolbar .tool-text-button:hover, .reader-toolbar .tool-text-button[aria-expanded="true"] { background: #f1edf9; color: #6f4cc7; }
+.reader-toolbar .toolbar-separator { height: 22px; background: #eae7ef; margin: 0 5px; }
+.reader-toolbar .page-nav { gap: 3px; }
+.reader-toolbar .page-nav input {
+  width: 40px;
+  height: 34px;
+  border: 1px solid #e4dfec;
+  border-radius: 8px;
+  background: #faf9fc;
+  color: #332d42;
+  font-weight: 600;
+}
+.reader-toolbar .page-total { color: #8c8597; font-size: 12px; }
+.reader-toolbar .zoom-value { color: #524a60; font-size: 12px; font-weight: 700; }
+.reader-workspace { background: #eeebf2; }
+.thumbnail-rail {
+  width: 178px;
+  padding: 22px 16px;
+  background: #fcfbfd;
+  border-right: 1px solid #e5e1eb;
+}
+.thumb-heading { margin: 0 2px 18px; color: #716b7d; font-size: 10px; letter-spacing: .09em; }
+.thumb-heading span { display: grid; min-width: 22px; height: 22px; place-items: center; border-radius: 6px; background: #f0edf5; color: #776f85; }
+.thumbnail-item { gap: 9px; padding: 9px 0 15px; border-radius: 10px; color: #8d8598; font-size: 11px; }
+.thumbnail-item:hover { background: #f5f1fa; }
+.thumbnail-item.current { background: #f5f1fc; color: #6943be; }
+.thumbnail-item.current .rendered-pdf-thumbnail { outline: 2px solid #9676e3; outline-offset: 3px; }
+.canvas-area { background: #eeebf2; }
+.canvas-toolbar {
+  height: 54px;
+  padding: 0 28px;
+  background: #f9f8fb;
+  border-bottom: 1px solid #e8e4ed;
+}
+.canvas-location { gap: 9px; color: #7b7386; font-size: 12px; }
+.canvas-location strong { color: #443d50; font-weight: 600; }
+.reader-mode-dot { width: 7px; height: 7px; border-radius: 50%; background: #79bd9b; box-shadow: 0 0 0 4px #e3f2e9; }
+.reader-location-divider { width: 1px; height: 15px; margin: 0 4px; background: #ddd8e4; }
+.canvas-search-button {
+  min-height: 35px;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid #e3deea;
+  border-radius: 9px;
+  background: #fff;
+  color: #5f566d;
+  font-size: 12px;
+  font-weight: 600;
+}
+.canvas-search-button:hover, .canvas-search-button[aria-expanded="true"] { border-color: #cbb9ef; color: #6c47c5; }
+.page-stage { justify-content: flex-start; padding: 30px 28px 60px; background: #eeebf2; }
+.rendered-pdf-page:not(.rendered-pdf-thumbnail) { max-width: none; border: 1px solid #e2dde8; border-radius: 3px; box-shadow: 0 14px 40px #43365420, 0 2px 8px #43365410; }
+.rendered-pdf-page:not(.rendered-pdf-thumbnail) canvas { max-width: none; }
+.reader-tool-rail { width: 84px; flex-basis: 84px; padding: 17px 9px; background: #fcfbfd; border-left: 1px solid #e5e1eb; }
+.reader-tool-rail-heading { color: #8a8294; }
+.reader-rail-tool { min-height: 62px; gap: 7px; border-radius: 10px; color: #70697b; font-size: 10px; }
+.reader-rail-tool:hover { background: #f1edf9; color: #6c4ac7; }
+.reader-search { border: 1px solid #e3dcef; border-radius: 12px; box-shadow: 0 12px 35px #38254c20; }
+.dark-theme .reader-topbar, .dark-theme .reader-toolbar, .dark-theme .reader-tool-rail, .dark-theme .thumbnail-rail, .dark-theme .canvas-toolbar { background: #27232e; border-color: #40394a; }
+.dark-theme .reader-filename strong, .dark-theme .canvas-location strong { color: #f1edf6; }
+.dark-theme .reader-workspace, .dark-theme .canvas-area, .dark-theme .page-stage { background: #1d1a22; }
+.dark-theme .reader-toolbar .page-nav input, .dark-theme .canvas-search-button { background: #34303c; border-color: #51485b; color: #f1edf6; }
+@media (max-width: 700px) {
+  .reader-topbar { height: 64px; flex-basis: 64px; padding: 0 12px; }
+  .reader-file { gap: 8px; }
+  .reader-file-icon { width: 32px; height: 36px; }
+  .reader-filename strong { max-width: 34vw; font-size: 12px; }
+  .reader-top-actions { gap: 1px; }
+  .reader-topbar .icon-button { width: 32px; height: 34px; }
+  .reader-toolbar { height: 56px; flex-basis: 56px; gap: 3px; padding: 0 8px; }
+  .reader-toolbar .tool-text-button { padding: 0 7px; }
+  .reader-toolbar .toolbar-separator { margin: 0 2px; }
+  .reader-toolbar .icon-button { width: 30px; height: 34px; }
+  .reader-toolbar .page-nav input { width: 36px; }
+  .reader-toolbar .zoom-value { min-width: 41px; }
+  .reader-toolbar .reader-remove-page, .reader-toolbar .reader-organize-pages, .reader-toolbar [aria-label="Full screen"] { display: none; }
+  .reader-toolbar .toolbar-spacer { flex: 1 1 auto; }
+  .thumbnail-rail { width: 112px; padding: 16px 10px; }
+  .reader-tool-rail { display: none; }
+  .canvas-toolbar { height: 48px; padding: 0 14px; }
+  .canvas-location { font-size: 11px; }
+  .canvas-search-button { min-height: 32px; }
+  .page-stage { padding: 18px 10px 35px; }
+}
+@media (max-width: 360px) {
+  .reader-filename strong { max-width: 29vw; }
+  .reader-toolbar .tool-text-button span { display: none; }
+  .reader-toolbar .tool-text-button { min-width: 30px; justify-content: center; }
+  .reader-toolbar .toolbar-separator { display: none; }
+}

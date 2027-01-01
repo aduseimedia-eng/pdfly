@@ -7,6 +7,7 @@ import {
   Expand,
   Files,
   Minus,
+  PanelLeft,
   Printer,
   RotateCw,
   Search,
@@ -61,7 +62,7 @@ export default function Reader({
   const [page, setPage] = useState(fileDoc.lastPage ?? 1);
   const [zoom, setZoom] = useState(100);
   const [rotation, setRotation] = useState(0);
-  const [showThumbs, setShowThumbs] = useState(true);
+  const [showThumbs, setShowThumbs] = useState(() => !window.matchMedia("(max-width: 700px)").matches);
   const [search, setSearch] = useState(false);
   const [term, setTerm] = useState("");
   const [matches, setMatches] = useState<TextMatch[]>([]);
@@ -214,7 +215,7 @@ export default function Reader({
           <TopToolsMenu
             reader
             onOpenTool={setActiveTool}
-          onBrowseAll={() => { onDocumentUpdate({ lastPage: page }); onTools(); }}
+            onBrowseAll={() => { onDocumentUpdate({ lastPage: page }); onTools(); }}
           />
           <span className="top-separator" />
           <button
@@ -248,12 +249,11 @@ export default function Reader({
           <button
             className="tool-text-button"
             onClick={() => setShowThumbs((v) => !v)}
+            aria-label={showThumbs ? "Hide page thumbnails" : "Show page thumbnails"}
+            aria-expanded={showThumbs}
+            aria-controls="reader-thumbnails"
           >
-            {showThumbs ? (
-              <X size={16} />
-            ) : (
-              <span className="thumbnail-glyph">▤</span>
-            )}
+            <PanelLeft size={17} />
             <span>Pages</span>
           </button>
           <span className="toolbar-separator" />
@@ -306,7 +306,6 @@ export default function Reader({
           </>
         )}
         <span className="toolbar-spacer" />
-        <span className="toolbar-spacer" />
         <div className="toolbar-group zoom-group">
           <button
             className="icon-button"
@@ -336,6 +335,7 @@ export default function Reader({
           <button
             className="icon-button"
             aria-label="Full screen"
+            title="Full screen"
             onClick={() => document.documentElement.requestFullscreen?.()}
           >
             <Expand size={15} />
@@ -371,7 +371,7 @@ export default function Reader({
       )}
       <div className="reader-workspace">
         {showThumbs && (
-          <aside className="thumbnail-rail">
+          <aside className="thumbnail-rail" id="reader-thumbnails" aria-label="Page thumbnails">
             <div className="thumb-heading">
               PAGES <span>{pageCount}</span>
             </div>
@@ -383,6 +383,8 @@ export default function Reader({
                 key={n}
                 className={`thumbnail-item ${page === n ? "current" : ""}`}
                 onClick={() => changePage(n)}
+                aria-label={`Go to page ${n}`}
+                aria-current={page === n ? "page" : undefined}
               >
                 {pdfDocument ? (
                   <LazyThumbnail pdf={pdfDocument} pageNumber={n} />
@@ -404,14 +406,15 @@ export default function Reader({
         <section className="canvas-area">
           <div className="canvas-toolbar">
             <div className="canvas-location">
-              <span className="purple-dot" /> Viewing page {page} <span>·</span>{" "}
-              <span>
-                Read mode
-              </span>
+              <span className="reader-mode-dot" />
+              <span>Reading</span>
+              <span className="reader-location-divider" />
+              <strong>Page {page} of {pageCount}</strong>
             </div>
             <button
               className="canvas-search-button"
               onClick={() => setSearch((v) => !v)}
+              aria-expanded={search}
             >
               <Search size={15} /> Find
             </button>
