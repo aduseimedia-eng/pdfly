@@ -18,6 +18,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import DocumentCard from "./DocumentCard";
 import Brand from "./Brand";
+import Footer from "./Footer";
 import PdfTools, { type PdfTool } from "./PdfTools";
 import TopToolsMenu from "./TopToolsMenu";
 import ToolCatalog from "./ToolCatalog";
@@ -181,37 +182,6 @@ export default function Dashboard({
                 </button>
               ))}
             </div>
-            <footer className="home-simple-footer" id="home-footer">
-              <div className="home-footer-card">
-                <div className="home-simple-footer-main">
-                  <div className="home-simple-footer-brand">
-                    <Brand />
-                    <p>Simple tools for getting more from your PDFs.</p>
-                  </div>
-                  <nav className="home-simple-footer-links" aria-label="Quick links">
-                    <strong>Quick links</strong>
-                    <button onClick={() => inputRef.current?.click()}>Open a PDF</button>
-                    <button onClick={() => onNavigate("PDF Tools")}>All PDF tools</button>
-                    <button onClick={() => onNavigate("Home")}>Home</button>
-                  </nav>
-                  <nav className="home-simple-footer-links" aria-label="Popular tools">
-                    <strong>Popular tools</strong>
-                    <button onClick={() => setActiveTool("merge")}>Merge PDFs</button>
-                    <button onClick={() => setActiveTool("compress")}>Compress PDF</button>
-                    <button onClick={() => setActiveTool("word")}>PDF to Word</button>
-                  </nav>
-                  <div className="home-simple-footer-private">
-                    <ShieldCheck size={19} />
-                    <span><strong>Your files stay on your device</strong><small>Free to use · No account needed</small></span>
-                  </div>
-                </div>
-                <div className="home-simple-footer-bottom">
-                  <span>© {new Date().getFullYear()} PDFly. All rights reserved.</span>
-                  <span>Read, organize, and convert with clarity.</span>
-                </div>
-                <div className="home-footer-wordmark" aria-hidden="true">PDFLY</div>
-              </div>
-            </footer>
           </section>
         )}
         <section className="welcome-row" hidden={active === "PDF Tools" || active === "Home"}>
@@ -320,13 +290,8 @@ export default function Dashboard({
             </div>
           )}
         </section>
-        <footer className="dashboard-footer" hidden={active === "PDF Tools" || active === "Home"}>
-          <span>
-            PDFly <span className="footer-dot">·</span> Read with clarity
-          </span>
-          <span>Free to use · No sign-in required</span>
-        </footer>
       </div>
+      <Footer onNavigate={onNavigate} onOpenFile={() => inputRef.current?.click()} onOpenTool={setActiveTool} />
       {activeTool && (
         <PdfTools tool={activeTool} onClose={() => setActiveTool(null)} />
       )}
