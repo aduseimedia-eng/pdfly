@@ -30,3 +30,16 @@ test("exports separate worksheet XML with safe literal strings and escaped text"
   assert.equal(columnName(25), "Z");
   assert.equal(columnName(26), "AA");
 });
+
+test("exports simple numbers as usable cells while preserving IDs and precision", () => {
+  const archive = unzipSync(createWorkbook([{ rows: [["12", "3.50", "00123", "1234567890123456", "=2+2", "-0.00"]] }]));
+  const sheet = strFromU8(archive["xl/worksheets/sheet1.xml"]);
+  const styles = strFromU8(archive["xl/styles.xml"]);
+  assert.match(sheet, /<c r="A1"><v>12<\/v><\/c>/);
+  assert.match(sheet, /<c r="B1" s="2"><v>3\.50<\/v><\/c>/);
+  assert.match(sheet, /<c r="C1" t="inlineStr">[^]*00123/);
+  assert.match(sheet, /<c r="D1" t="inlineStr">[^]*1234567890123456/);
+  assert.match(sheet, /<c r="E1" t="inlineStr">[^]*=2\+2/);
+  assert.match(sheet, /<c r="F1" t="inlineStr">[^]*-0\.00/);
+  assert.match(styles, /formatCode="0\.00"/);
+});

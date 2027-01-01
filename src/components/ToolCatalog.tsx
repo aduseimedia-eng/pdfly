@@ -77,7 +77,7 @@ const tools: ToolEntry[] = [
   {
     id: "pdf-word",
     name: "PDF to Word",
-    description: "Preserve page visuals and create a separate editable text copy.",
+    description: "Rebuild PDF text as an editable Word document.",
     category: "Convert from PDF",
     icon: FileType2,
     available: "word",
@@ -85,7 +85,7 @@ const tools: ToolEntry[] = [
   {
     id: "pdf-powerpoint",
     name: "PDF to PowerPoint",
-    description: "Turn PDF pages into image-based PowerPoint slides.",
+    description: "Rebuild selectable text as editable PowerPoint text boxes.",
     category: "Convert from PDF",
     icon: FileType2,
     available: "pdf-pptx",
@@ -354,7 +354,7 @@ export default function ToolCatalog({ onSelect }: Props) {
         </div>
       )}
       <p className="catalog-footnote">
-        PDF to Word rebuilds selectable text and keeps scanned pages as images.
+        PDF to Word rebuilds text and uses OCR for scanned pages; formatting can change.
         PDF to Excel estimates rows and columns from text spacing.
       </p>
     </section>

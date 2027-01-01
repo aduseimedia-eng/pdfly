@@ -360,7 +360,7 @@ export async function convertPowerPointToHtml(file: File): Promise<string> {
 export async function createSearchableOcrPdf(
   file: File,
   onProgress?: (current: number, total: number) => void,
-): Promise<Blob> {
+): Promise<{ blob: Blob; emptyPages: number[] }> {
   const [{ createWorker }, pdfjs, workerUrl, { PDFDocument, StandardFonts }] = await Promise.all([
     import("tesseract.js"),
     import("pdfjs-dist/legacy/build/pdf.mjs"),
@@ -368,14 +368,17 @@ export async function createSearchableOcrPdf(
     import("pdf-lib"),
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl.default;
-  const source = await pdfjs.getDocument({
+  const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     ...pdfjsAssetOptions,
-  }).promise;
-  const worker = await createWorker("eng");
-  const output = await PDFDocument.create();
-  const font = await output.embedFont(StandardFonts.Helvetica);
+  });
+  let worker: TesseractWorker | undefined;
   try {
+    const source = await loadingTask.promise;
+    worker = await createWorker("eng");
+    const output = await PDFDocument.create();
+    const font = await output.embedFont(StandardFonts.Helvetica);
+    const emptyPages: number[] = [];
     for (let number = 1; number <= source.numPages; number += 1) {
       onProgress?.(number, source.numPages);
       const page = await source.getPage(number);
@@ -387,7 +390,7 @@ export async function createSearchableOcrPdf(
       const context = canvas.getContext("2d", { alpha: false });
       if (!context) throw new Error("Could not prepare this page for OCR.");
       await page.render({ canvas, canvasContext: context, viewport }).promise;
-      const recognition = await worker.recognize(canvas);
+      const recognition = await worker.recognize(canvas, {}, { blocks: true });
       const imageBytes = await new Promise<ArrayBuffer>((resolve, reject) =>
         canvas.toBlob((blob) => {
           if (!blob) reject(new Error("Could not prepare the OCR page image."));
@@ -405,6 +408,7 @@ export async function createSearchableOcrPdf(
       const words = (recognition.data.blocks ?? []).flatMap((block) =>
         block.paragraphs.flatMap((paragraph) => paragraph.lines.flatMap((line) => line.words)),
       );
+      if (!words.some((word) => word.text.trim())) emptyPages.push(number);
       for (const word of words) {
         const text = word.text.trim();
         if (!text) continue;
@@ -420,57 +424,14 @@ export async function createSearchableOcrPdf(
       canvas.width = 0;
       canvas.height = 0;
     }
+    if (emptyPages.length === source.numPages) throw new Error("No text could be recognized. Try a clearer scan.");
+    return { blob: toPdfBlob(await output.save({ useObjectStreams: true })), emptyPages };
   } finally {
-    await worker.terminate();
+    try { await worker?.terminate(); } finally { await loadingTask.destroy(); }
   }
-  return toPdfBlob(await output.save({ useObjectStreams: true }));
 }
 
-export async function convertPdfToPowerPoint(file: File): Promise<Blob> {
-  const [{ default: PptxGenJS }, pages] = await Promise.all([
-    import("pptxgenjs"),
-    convertPdfToJpg(file, 0.92, 1.8),
-  ]);
-  const deck = new PptxGenJS();
-  if (!pages.length) throw new Error("The PDF has no pages to export.");
-  const firstPage = await createImageBitmap(pages[0].blob);
-  const longest = Math.max(firstPage.width, firstPage.height);
-  const slideWidth = (firstPage.width / longest) * 10;
-  const slideHeight = (firstPage.height / longest) * 10;
-  firstPage.close();
-  deck.defineLayout({ name: "PDFLY_PAGE", width: slideWidth, height: slideHeight });
-  deck.layout = "PDFLY_PAGE";
-  deck.author = "PDFly";
-  deck.subject = `Slides created from ${file.name}`;
-  for (const page of pages) {
-    const data = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error("Could not prepare a slide image."));
-      reader.readAsDataURL(page.blob);
-    });
-    const bitmap = await createImageBitmap(page.blob);
-    const scale = Math.min(slideWidth / bitmap.width, slideHeight / bitmap.height);
-    const width = bitmap.width * scale;
-    const height = bitmap.height * scale;
-    const slide = deck.addSlide();
-    slide.background = { color: "FFFFFF" };
-    slide.addImage({
-      data,
-      x: (slideWidth - width) / 2,
-      y: (slideHeight - height) / 2,
-      w: width,
-      h: height,
-    });
-    bitmap.close();
-  }
-  const output = await deck.write({ outputType: "blob" });
-  return output instanceof Blob
-    ? output
-    : new Blob([output as BlobPart], {
-        type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      });
-}
+export { convertPdfToPowerPoint } from "./presentation";
 
 export async function imagesToPdf(files: File[]): Promise<Blob> {
   if (!files.length) throw new Error("Choose at least one JPG or PNG image.");
@@ -533,7 +494,7 @@ export async function addTextToPdf(file: File, text: string): Promise<Blob> {
   return toPdfBlob(await pdf.save());
 }
 
-export async function convertPdfToExcel(file: File, onProgress?: (page: number, total: number) => void): Promise<Blob> {
+export async function convertPdfToExcel(file: File, onProgress?: (page: number, total: number) => void): Promise<{ blob: Blob; emptyPages: number[] }> {
   const [pdfjs, worker, spreadsheet] = await Promise.all([
     import("pdfjs-dist/legacy/build/pdf.mjs"),
     import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
@@ -559,7 +520,10 @@ export async function convertPdfToExcel(file: File, onProgress?: (page: number, 
     }
     if (!pages.some((page) => page.rows.length)) throw new Error("No selectable text was found. Run OCR on this PDF before exporting it to Excel.");
     const bytes = spreadsheet.createWorkbook(pages);
-    return new Blob([bytes.buffer as ArrayBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    return {
+      blob: new Blob([bytes.buffer as ArrayBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      emptyPages: pages.flatMap((page, index) => page.rows.length ? [] : [index + 1]),
+    };
   } finally {
     await task.destroy();
   }
@@ -612,21 +576,24 @@ export async function organizePdfPages(
 export async function convertPdfToWord(
   file: File,
   onProgress?: (page: number, total: number, stage: "visual" | "text" | "ocr-model" | "ocr") => void,
-  includeOriginalVisuals = true,
-): Promise<Blob> {
+  includeOriginalVisuals = false,
+): Promise<{ blob: Blob; ocrPages: number; imageOnlyPages: number }> {
   const [docx, pdfjs, worker] = await Promise.all([
     import("docx"),
     import("pdfjs-dist/legacy/build/pdf.mjs"),
     import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  const pdf = await pdfjs.getDocument({
+  const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     ...pdfjsAssetOptions,
-  }).promise;
+  });
+  const pdf = await loadingTask.promise;
   const visualSections: ISectionOptions[] = [];
   const editableSections: ISectionOptions[] = [];
   let ocrWorker: TesseractWorker | undefined;
+  let ocrPages = 0;
+  let imageOnlyPages = 0;
 
   try {
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
@@ -721,6 +688,7 @@ export async function convertPdfToWord(
 
     let fallbackImageData: Uint8Array | undefined;
     if (!lines.length) {
+      ocrPages++;
       const renderScale = 2;
       const imageViewport = page.getViewport({ scale: renderScale });
       const canvas = document.createElement("canvas");
@@ -735,7 +703,7 @@ export async function convertPdfToWord(
         ocrWorker = await tesseract.createWorker("eng");
       }
       onProgress?.(pageNumber, pdf.numPages, "ocr");
-      const recognition = await ocrWorker.recognize(canvas);
+      const recognition = await ocrWorker.recognize(canvas, {}, { blocks: true });
       const recognized = (recognition.data.blocks ?? []).flatMap((block) =>
         block.paragraphs.flatMap((paragraph) => paragraph.lines),
       );
@@ -758,6 +726,7 @@ export async function convertPdfToWord(
       }).filter((line) => line.items.length > 0);
       lines.sort((left, right) => left.y - right.y);
       if (!lines.length) {
+        imageOnlyPages++;
         const blob = await new Promise<Blob>((resolve, reject) =>
           canvas.toBlob((result) => result ? resolve(result) : reject(new Error(`Could not prepare scanned page ${pageNumber}.`)), "image/jpeg", 0.92),
         );
@@ -787,16 +756,17 @@ export async function convertPdfToWord(
         let previousEnd = first.x;
         for (const [itemIndex, item] of line.items.entries()) {
           const gap = item.x - previousEnd;
-          if (itemIndex > 0 && gap > Math.max(12, item.size * 1.35)) {
+          const needsSpace = itemIndex > 0 && !/\s$/.test(line.items[itemIndex - 1].text) && !/^\s/.test(item.text);
+          if (needsSpace && gap > Math.max(12, item.size * 1.35)) {
             const spaces = Math.max(2, Math.round(gap / (item.size * 0.32)));
             children.push(new docx.TextRun(" ".repeat(Math.min(spaces, 40))));
-          } else if (itemIndex > 0 && gap > 1.5) {
+          } else if (needsSpace && gap > 1.5) {
             children.push(new docx.TextRun(" "));
           }
           const fontInfo = content.styles[item.fontName];
           const fontName = fontInfo?.fontFamily?.toLowerCase() ?? "";
           children.push(new docx.TextRun({
-            text: item.text.trim(),
+            text: item.text,
             font: "Arial",
             size: Math.round(item.size * 2),
             bold: /bold|black|heavy|semibold/.test(fontName),
@@ -842,11 +812,11 @@ export async function convertPdfToWord(
     });
   }
   } finally {
-    await ocrWorker?.terminate();
+    try { await ocrWorker?.terminate(); } finally { await loadingTask.destroy(); }
   }
 
   const wordDocument = new docx.Document({ sections: [...visualSections, ...editableSections] });
-  return docx.Packer.toBlob(wordDocument);
+  return { blob: await docx.Packer.toBlob(wordDocument), ocrPages, imageOnlyPages };
 }
 
 export async function signPdf(

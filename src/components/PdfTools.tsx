@@ -141,8 +141,10 @@ export default function PdfTools({
   const [ownerPassword, setOwnerPassword] = useState("");
   const [ocrProgress, setOcrProgress] = useState("");
   const [wordProgress, setWordProgress] = useState("");
+  const [presentationProgress, setPresentationProgress] = useState("");
+  const [ocrPresentationPages, setOcrPresentationPages] = useState(false);
   const [spreadsheetProgress, setSpreadsheetProgress] = useState("");
-  const [preserveWordVisuals, setPreserveWordVisuals] = useState(true);
+  const [preserveWordVisuals, setPreserveWordVisuals] = useState(false);
   const [compressionProgress, setCompressionProgress] = useState("");
   const [compressionLevel, setCompressionLevel] = useState<CompressionLevel>("clear");
   const [qrUrl, setQrUrl] = useState("");
@@ -405,11 +407,14 @@ export default function PdfTools({
         setComplete(true);
         setResultMessage(`Exported ${outputs.length} page${outputs.length === 1 ? "" : "s"} as PNG${outputs.length > 1 ? " in a ZIP file" : ""}.`);
       } else if (isPdfToPptx) {
-        const blob = await convertPdfToPowerPoint(files[0]);
+        const result = await convertPdfToPowerPoint(files[0], (page, total, stage) => setPresentationProgress(
+          stage === "ocr-model" ? "Loading English OCR model..." : stage === "ocr" ? `Recognizing page ${page} of ${total}...` : `Converting page ${page} of ${total}...`,
+        ), ocrPresentationPages);
         const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
-        downloadBlob(blob, `${baseName}.pptx`);
+        downloadBlob(result.blob, `${baseName}.pptx`);
         setComplete(true);
-        setResultMessage("Slides contain page images. The slide size matches the first page; pages with different shapes are fitted inside it.");
+        setResultMessage(`${result.editablePages} page${result.editablePages === 1 ? " has" : "s have"} editable text.${result.ocrPages ? ` ${result.ocrPages} page${result.ocrPages === 1 ? " was" : "s were"} rebuilt with OCR as text-only slides.` : ""}${result.imageOnlyPages ? ` ${result.imageOnlyPages} page${result.imageOnlyPages === 1 ? " remains" : "s remain"} image-only because text could not be reconstructed.` : ""} Review positioning and formatting in PowerPoint.`);
+        setPresentationProgress("");
       } else if (isImageToPdf) {
         const blob = await imagesToPdf(files);
         setPreview({ blob, filename: "images.pdf", url: URL.createObjectURL(blob) });
@@ -441,11 +446,11 @@ export default function PdfTools({
         const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
         setPreview({ blob, filename: `${baseName}-edited.pdf`, url: URL.createObjectURL(blob) });
       } else if (isPdfToExcel) {
-        const blob = await convertPdfToExcel(files[0], (page, total) => setSpreadsheetProgress(`Reading page ${page} of ${total}...`));
+        const result = await convertPdfToExcel(files[0], (page, total) => setSpreadsheetProgress(`Reading page ${page} of ${total}...`));
         const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
-        downloadBlob(blob, `${baseName}.xlsx`);
+        downloadBlob(result.blob, `${baseName}.xlsx`);
         setComplete(true);
-        setResultMessage("Exported an Excel workbook with one sheet per PDF page. Review the estimated rows and columns.");
+        setResultMessage(`Exported an Excel workbook with one sheet per PDF page. Review the estimated rows and columns.${result.emptyPages.length ? ` ${result.emptyPages.length} page${result.emptyPages.length === 1 ? " has" : "s have"} no selectable text and produced empty sheets; use OCR if needed.` : ""}`);
         setSpreadsheetProgress("");
       } else if (isCompare) {
         const result = await comparePdfFiles(files[0], files[1]);
@@ -453,11 +458,12 @@ export default function PdfTools({
         setResultMessage(result);
       } else if (isOcr) {
         setOcrProgress("Loading English OCR model...");
-        const blob = await createSearchableOcrPdf(files[0], (current, total) => {
+        const result = await createSearchableOcrPdf(files[0], (current, total) => {
           setOcrProgress(`Recognizing page ${current} of ${total}...`);
         });
         const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
-        setPreview({ blob, filename: `${baseName}-searchable.pdf`, url: URL.createObjectURL(blob) });
+        setPreview({ blob: result.blob, filename: `${baseName}-searchable.pdf`, url: URL.createObjectURL(result.blob) });
+        setResultMessage(result.emptyPages.length ? `No text was recognized on ${result.emptyPages.length} page${result.emptyPages.length === 1 ? "" : "s"}.` : "Text was recognized on every page.");
         setOcrProgress("");
       } else if (isHtmlToPdf) {
         const printWindow = window.open("", "_blank");
@@ -533,7 +539,7 @@ export default function PdfTools({
         });
       } else {
         setWordProgress("Reading PDF text...");
-        const blob = await convertPdfToWord(files[0], (page, total, stage) => {
+        const result = await convertPdfToWord(files[0], (page, total, stage) => {
           setWordProgress(
             stage === "visual"
               ? `Preserving original page ${page} of ${total}...`
@@ -545,11 +551,12 @@ export default function PdfTools({
           );
         }, preserveWordVisuals);
         const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
-        downloadBlob(blob, `${filename}.docx`);
+        downloadBlob(result.blob, `${filename}.docx`);
         setComplete(true);
-        setResultMessage(preserveWordVisuals
-          ? "Word document is ready with original page visuals and a separate editable text copy. Scanned text used on-device English OCR."
-          : "Word document is ready. Scanned text used on-device English OCR.");
+        const wordSummary = preserveWordVisuals
+          ? "Word document is ready with visual reference pages and a separate editable text copy."
+          : "Word document is ready with editable text. Review the layout and graphics.";
+        setResultMessage(`${wordSummary}${result.ocrPages ? ` English OCR was used on ${result.ocrPages} scanned page${result.ocrPages === 1 ? "" : "s"}.` : ""}${result.imageOnlyPages ? ` No text was recognized on ${result.imageOnlyPages} page${result.imageOnlyPages === 1 ? "" : "s"}; the visual is kept instead.` : ""}`);
       }
     } catch (cause) {
       setError(
@@ -561,6 +568,7 @@ export default function PdfTools({
       setWorking(false);
       setOcrProgress("");
       setWordProgress("");
+      setPresentationProgress("");
       setSpreadsheetProgress("");
     }
   };
@@ -688,7 +696,7 @@ export default function PdfTools({
                                     : isPdfToQr
                                       ? "Create a scannable QR code from a shareable PDF link."
                                   : isPdfToPptx
-                                    ? "Export each PDF page as a slide image in PowerPoint."
+                                    ? "Rebuild selectable PDF text as editable PowerPoint text boxes."
                                   : isScan
                                     ? "Capture or choose document photos and combine them into a PDF."
                                     : isImageToPdf
@@ -888,16 +896,24 @@ export default function PdfTools({
                   checked={preserveWordVisuals}
                   onChange={(event) => setPreserveWordVisuals(event.target.checked)}
                 />
-                <span>Keep original images and tables</span>
+                <span>Also include visual copies of the original pages</span>
               </label>
               <p className="tool-hint">
-                When selected, the DOCX includes full-page visual copies followed by editable text pages. Scanned pages use English OCR; the first run downloads the model.
+                Editable text is reconstructed, so layouts and graphics may change. Select this option to include full-page visual references before the editable text. Scanned pages use English OCR; the first run downloads the model.
               </p>
             </>
           )}
           {isWord && working && <p className="tool-message" role="status">{wordProgress}</p>}
+          {isPdfToPptx && <>
+            <label className="tool-check-field">
+              <input type="checkbox" checked={ocrPresentationPages} onChange={(event) => setOcrPresentationPages(event.target.checked)} />
+              <span>Use OCR to make image-only pages editable</span>
+            </label>
+            <p className="tool-hint">Selectable text becomes editable text boxes; graphics stay in the background. OCR creates text-only slides, so images and graphics on those pages are not retained. Without OCR, unsupported pages remain images. Fonts and placement may vary; the first OCR run downloads an English model.</p>
+          </>}
+          {isPdfToPptx && working && <p className="tool-message" role="status">{presentationProgress}</p>}
           {isPdfToExcel && (
-            <p className="tool-hint">Each PDF page becomes a sheet. Rows and columns are estimates and all values are text; review the workbook. Scanned pages need OCR first.</p>
+            <p className="tool-hint">Each PDF page becomes a sheet. Rows and columns are estimates; simple numbers become numeric cells, while IDs and ambiguous values stay as text. Scanned pages need OCR first.</p>
           )}
           {isPdfToExcel && working && <p className="tool-message" role="status">{spreadsheetProgress}</p>}
           {isExcelPdf && <p className="tool-hint">Prints sheet values and merged cells. Formulas use cached results; charts, styles and exact print layouts may not be preserved. Choose Save as PDF in the print dialog.</p>}
@@ -1304,6 +1320,8 @@ export default function PdfTools({
                                   ? "Repaired PDF preview"
                               : isEdit
                                 ? "Edited PDF preview"
+                              : isOcr
+                                ? "Searchable PDF preview"
                               : isCompress
                                 ? "Compressed PDF preview"
                               : isProtect
@@ -1313,7 +1331,7 @@ export default function PdfTools({
                                   : "Merged PDF preview"}
                 </h2>
                 <span>{preview.filename}</span>
-                {isCompress && resultMessage && <span>{resultMessage}</span>}
+                {(isCompress || isOcr) && resultMessage && <span>{resultMessage}</span>}
               </div>
               <button
                 className="icon-button"

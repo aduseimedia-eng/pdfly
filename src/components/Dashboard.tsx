@@ -53,7 +53,7 @@ export default function Dashboard({
     { name: "PDF to PNG", description: "Export clear, lossless page images", icon: FileImage, color: "teal", tool: "pdf-png" },
     { name: "PDF to QR Code", description: "Make a QR code from a shareable link", icon: QrCode, color: "slate", tool: "pdf-qr" },
     { name: "JPG to PDF", description: "Create a PDF from your images", icon: FileImage, color: "green", tool: "jpg-pdf" },
-    { name: "PDF to Word", description: "Keep page visuals and edit extracted text", icon: FileType2, color: "amber", tool: "word" },
+    { name: "PDF to Word", description: "Rebuild PDF text for editing", icon: FileType2, color: "amber", tool: "word" },
     { name: "Organize PDF", description: "Reorder or remove pages", icon: Grid2X2, color: "purple", tool: "organize" },
     { name: "Add watermark", description: "Stamp text on pages", icon: Stamp, color: "pink", tool: "watermark" },
     { name: "Rotate PDF", description: "Rotate pages to the right direction", icon: RotateCw, color: "rose", tool: "rotate" },
