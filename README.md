@@ -1,8 +1,8 @@
-﻿# PDFly
+# PDFly
 
 [Open PDFly](https://aduseimedia-eng.github.io/pdfly/) to read and work with PDFs in your browser.
 
-The repository contains the app's source code. Changes pushed to `main` are built and published to the site by GitHub Actions.
+The repository contains the app's source code. The live site is published from the `pdfly-pages` branch. To build and publish the current checkout, run `npm run publish:pages` with GitHub push access. The command does not force-push.
 
 To run it locally, install Node.js and run:
 

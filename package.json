@@ -9,7 +9,8 @@
     "test": "node --test tests/*.test.mjs",
     "preview": "vite preview",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "publish:pages": "npm run build -- --base=/pdfly/ && node scripts/publish-pages.mjs"
   },
   "dependencies": {
     "@arshad-shah/qpdf-wasm": "^0.1.0",
