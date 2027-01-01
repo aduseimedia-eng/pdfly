@@ -15,11 +15,12 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { PdfDocument } from "../types";
 import { pdfjsAssetOptions } from "../lib/pdfjsOptions";
 import { findTextMatches, pageText, type TextMatch } from "../lib/textSearch";
+import { preparePdfPrint, type PreparedPdfPrint } from "../lib/pdfPrint";
 import PdfCanvas from "./PdfCanvas";
 import PdfTools, { type PdfTool } from "./PdfTools";
 import TopToolsMenu from "./TopToolsMenu";
@@ -77,16 +78,57 @@ export default function Reader({
     "loading" | "ready" | "error"
   >(fileDoc.file ? "loading" : "ready");
   const [pdfLoadError, setPdfLoadError] = useState("");
+  const [printing, setPrinting] = useState(false);
+  const [printMessage, setPrintMessage] = useState("");
+  const [printError, setPrintError] = useState("");
+  const printJob = useRef<AbortController | null>(null);
+  const printView = useRef<PreparedPdfPrint | null>(null);
+  const handlePrint = useCallback(async () => {
+    if (!pdfDocument || printJob.current) return;
+    printView.current?.dispose();
+    printView.current = null;
+    const controller = new AbortController();
+    printJob.current = controller;
+    setPrinting(true);
+    setPrintError("");
+    setPrintMessage("Preparing your document for printing...");
+    try {
+      const view = await preparePdfPrint(pdfDocument, {
+        name: fileDoc.name,
+        rotation,
+        signal: controller.signal,
+        onProgress: (current, total) => setPrintMessage(`Preparing page ${current} of ${total} for printing...`),
+      });
+      if (controller.signal.aborted) { view.dispose(); return; }
+      printView.current = view;
+      view.print();
+    } catch (error) {
+      printView.current?.dispose();
+      printView.current = null;
+      if (!controller.signal.aborted) setPrintError(error instanceof Error ? error.message : "Could not prepare this PDF for printing.");
+    } finally {
+      if (printJob.current === controller) printJob.current = null;
+      if (!controller.signal.aborted) { setPrinting(false); setPrintMessage(""); }
+    }
+  }, [pdfDocument, fileDoc.name, rotation]);
+  useEffect(() => () => {
+    printJob.current?.abort();
+    printView.current?.dispose();
+  }, []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
         event.preventDefault();
         setSearch(true);
       }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+        void handlePrint();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [handlePrint]);
   useEffect(() => {
     let cancelled = false;
     let loadingTask:
@@ -207,7 +249,7 @@ export default function Reader({
           {readerMenu && (
             <div className="reader-dropdown">
               <button onClick={closeReader}>Close document</button>
-              <button onClick={() => window.print()}>Print document</button>
+              <button disabled={!pdfDocument || printing} onClick={() => { setReaderMenu(false); void handlePrint(); }}>Print document</button>
             </div>
           )}
         </div>
@@ -238,12 +280,20 @@ export default function Reader({
           <button
             className="icon-button"
             aria-label="Print"
-            onClick={() => window.print()}
+            title="Print PDF"
+            disabled={!pdfDocument || printing}
+            onClick={() => void handlePrint()}
           >
             <Printer size={17} />
           </button>
         </div>
       </header>
+      {(printing || printError) && (
+        <div className={`reader-print-message ${printError ? "is-error" : ""}`} role={printError ? "alert" : "status"}>
+          <span>{printError || printMessage}</span>
+          {printError && <button onClick={() => setPrintError("")} aria-label="Dismiss print error"><X size={16} /></button>}
+        </div>
+      )}
       <div className="reader-toolbar">
         <div className="toolbar-group">
           <button

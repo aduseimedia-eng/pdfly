@@ -4450,3 +4450,23 @@ input:focus-visible {
   .reader-toolbar .tool-text-button { min-width: 30px; justify-content: center; }
   .reader-toolbar .toolbar-separator { display: none; }
 }
+.reader-print-message {
+  position: absolute;
+  top: 82px;
+  right: 20px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 15px;
+  border: 1px solid #ded5ef;
+  border-radius: 10px;
+  background: #fff;
+  color: #53476a;
+  box-shadow: 0 8px 25px #30213d1f;
+  font-size: 13px;
+}
+.reader-print-message.is-error { border-color: #efc5c5; color: #943c3c; }
+.reader-print-message button { display: grid; place-items: center; padding: 2px; border: 0; background: none; color: inherit; }
+@media (max-width: 700px) { .reader-print-message { top: 72px; right: 12px; font-size: 12px; } }
