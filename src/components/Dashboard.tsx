@@ -174,6 +174,16 @@ export default function Dashboard({
                 <FileUp size={17} /> Open PDF
               </button>
             </div>
+            <div className="home-tool-grid">
+              {homeTools.map(({ name, description, icon: Icon, color, tool }) => (
+                <button className="home-tool-card" key={name} onClick={() => tool ? setActiveTool(tool) : onNavigate("PDF Tools")}>
+                  <span className={`home-tool-icon ${color}`}><Icon size={17} /></span>
+                  <strong>{name}</strong>
+                  <span>{description}</span>
+                  {!tool && <small>Explore tools</small>}
+                </button>
+              ))}
+            </div>
             <section className="home-desktop-download" aria-labelledby="desktop-download-title">
               <div className="home-desktop-icon"><MonitorDown size={25} aria-hidden="true" /></div>
               <div className="home-desktop-copy">
@@ -186,16 +196,6 @@ export default function Dashboard({
                 <Download size={18} aria-hidden="true" /> Download for Windows
               </a>
             </section>
-            <div className="home-tool-grid">
-              {homeTools.map(({ name, description, icon: Icon, color, tool }) => (
-                <button className="home-tool-card" key={name} onClick={() => tool ? setActiveTool(tool) : onNavigate("PDF Tools")}>
-                  <span className={`home-tool-icon ${color}`}><Icon size={17} /></span>
-                  <strong>{name}</strong>
-                  <span>{description}</span>
-                  {!tool && <small>Explore tools</small>}
-                </button>
-              ))}
-            </div>
           </section>
         )}
         <section className="welcome-row" hidden={active === "PDF Tools" || active === "Home"}>
