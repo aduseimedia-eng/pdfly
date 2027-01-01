@@ -1,4 +1,6 @@
 import type { PDFPage, TransformationMatrix } from "pdf-lib";
+import type { ISectionOptions } from "docx";
+type TesseractWorker = import("tesseract.js").Worker;
 import { strFromU8, unzipSync } from "fflate";
 import { pdfjsAssetOptions } from "./pdfjsOptions";
 
@@ -165,6 +167,22 @@ export async function convertPdfToJpg(
   quality = 0.9,
   scale = 1.6,
 ): Promise<Array<{ blob: Blob; filename: string }>> {
+  return convertPdfPagesToImages(file, "image/jpeg", quality, scale);
+}
+
+export async function convertPdfToPng(
+  file: File,
+  scale = 2,
+): Promise<Array<{ blob: Blob; filename: string }>> {
+  return convertPdfPagesToImages(file, "image/png", 1, scale);
+}
+
+async function convertPdfPagesToImages(
+  file: File,
+  imageType: "image/png" | "image/jpeg",
+  quality: number,
+  scale: number,
+): Promise<Array<{ blob: Blob; filename: string }>> {
   const [pdfjs, worker] = await Promise.all([
     import("pdfjs-dist/legacy/build/pdf.mjs"),
     import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
@@ -187,14 +205,14 @@ export async function convertPdfToJpg(
     await page.render({ canvas, canvasContext: context, viewport }).promise;
     const blob = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(
-        (result) => result ? resolve(result) : reject(new Error("Could not export this page as JPG.")),
-        "image/jpeg",
-        quality,
+        (result) => result ? resolve(result) : reject(new Error(`Could not export this page as ${imageType === "image/png" ? "PNG" : "JPG"}.`)),
+        imageType,
+        imageType === "image/jpeg" ? quality : undefined,
       ),
     );
     outputs.push({
       blob,
-      filename: `${baseName}-page-${String(pageNumber).padStart(2, "0")}.jpg`,
+      filename: `${baseName}-page-${String(pageNumber).padStart(2, "0")}.${imageType === "image/png" ? "png" : "jpg"}`,
     });
     canvas.width = 0;
     canvas.height = 0;
@@ -255,7 +273,7 @@ export async function compressPdf(
   const { PDFDocument } = await import("pdf-lib");
   const output = await PDFDocument.create();
   const settings = {
-    clear: { dpi: 220, quality: 0.9 },
+    clear: { dpi: 260, quality: 0.94 },
     balanced: { dpi: 160, quality: 0.8 },
     smallest: { dpi: 105, quality: 0.62 },
   } satisfies Record<CompressionLevel, { dpi: number; quality: number }>;
@@ -552,12 +570,75 @@ export async function addTextToPdf(file: File, text: string): Promise<Blob> {
 }
 
 export async function convertPdfToCsv(file: File): Promise<Blob> {
-  const pages = await getPdfPageText(file);
-  const csv = ["Page,Text", ...pages.flatMap((text, index) => {
-    const escaped = text.replace(/"/g, '""');
-    return [`${index + 1},"${escaped}"`];
-  })].join("\r\n");
-  return new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const [pdfjs, worker] = await Promise.all([
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  const pdf = await pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    ...pdfjsAssetOptions,
+  }).promise;
+  const pageRows: Array<{ page: number; cells: string[] }> = [];
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const items = content.items
+      .filter((item): item is typeof item & { str: string; transform: number[]; width: number } =>
+        "str" in item && "transform" in item && typeof item.str === "string" && item.str.trim().length > 0,
+      )
+      .map((item) => ({
+        text: item.str.trim(),
+        x: item.transform[4],
+        y: item.transform[5],
+        width: item.width,
+        fontSize: Math.max(6, Math.hypot(item.transform[0], item.transform[1])),
+      }))
+      .sort((left, right) => right.y - left.y || left.x - right.x);
+
+    const rows: Array<{ y: number; fontSize: number; items: typeof items }> = [];
+    for (const item of items) {
+      let row = rows.find((candidate) =>
+        Math.abs(candidate.y - item.y) <= Math.max(2.5, Math.min(candidate.fontSize, item.fontSize) * 0.45),
+      );
+      if (!row) {
+        row = { y: item.y, fontSize: item.fontSize, items: [] };
+        rows.push(row);
+      }
+      row.items.push(item);
+    }
+
+    for (const row of rows) {
+      const ordered = row.items.sort((left, right) => left.x - right.x);
+      const cells: string[] = [];
+      let current = "";
+      let previousEnd = 0;
+      for (const item of ordered) {
+        const gap = item.x - previousEnd;
+        if (current && gap > Math.max(14, item.fontSize * 1.5)) {
+          cells.push(current.trim());
+          current = item.text;
+        } else {
+          current = current ? `${current} ${item.text}` : item.text;
+        }
+        previousEnd = item.x + item.width;
+      }
+      if (current.trim()) cells.push(current.trim());
+      pageRows.push({ page: pageNumber, cells });
+    }
+  }
+
+  const columnCount = Math.max(1, ...pageRows.map((row) => row.cells.length));
+  const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  const header = ["Page", "Row", ...Array.from({ length: columnCount }, (_, index) => `Column ${index + 1}`)];
+  const rows = pageRows.map((row, index) => [
+    String(row.page),
+    String(index + 1),
+    ...Array.from({ length: columnCount }, (_, column) => row.cells[column] ?? ""),
+  ]);
+  const csv = [header, ...rows].map((row) => row.map(escape).join(",")).join("\r\n");
+  return new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
 }
 
 export async function comparePdfFiles(
@@ -604,7 +685,11 @@ export async function organizePdfPages(
   return new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
 }
 
-export async function convertPdfToWord(file: File): Promise<Blob> {
+export async function convertPdfToWord(
+  file: File,
+  onProgress?: (page: number, total: number, stage: "visual" | "text" | "ocr-model" | "ocr") => void,
+  includeOriginalVisuals = true,
+): Promise<Blob> {
   const [docx, pdfjs, worker] = await Promise.all([
     import("docx"),
     import("pdfjs-dist/legacy/build/pdf.mjs"),
@@ -615,35 +700,228 @@ export async function convertPdfToWord(file: File): Promise<Blob> {
     data: new Uint8Array(await file.arrayBuffer()),
     ...pdfjsAssetOptions,
   }).promise;
-  const paragraphs: Array<InstanceType<typeof docx.Paragraph>> = [];
+  const visualSections: ISectionOptions[] = [];
+  const editableSections: ISectionOptions[] = [];
+  let ocrWorker: TesseractWorker | undefined;
 
+  try {
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    onProgress?.(pageNumber, pdf.numPages, "text");
     const page = await pdf.getPage(pageNumber);
     const content = await page.getTextContent();
-    const lines = content.items
-      .filter((item): item is typeof item & { str: string } => "str" in item)
-      .map((item) => item.str.trim())
-      .filter(Boolean);
-
-    if (lines.length) {
-      paragraphs.push(
-        new docx.Paragraph({
-          children: [new docx.TextRun(lines.join(" "))],
-          spacing: { after: 240 },
-        }),
+    const viewport = page.getViewport({ scale: 1 });
+    if (includeOriginalVisuals) {
+      onProgress?.(pageNumber, pdf.numPages, "visual");
+      const visualViewport = page.getViewport({ scale: 1.5 });
+      const visualCanvas = document.createElement("canvas");
+      visualCanvas.width = Math.ceil(visualViewport.width);
+      visualCanvas.height = Math.ceil(visualViewport.height);
+      const visualContext = visualCanvas.getContext("2d", { alpha: false });
+      if (!visualContext) throw new Error(`Could not preserve page ${pageNumber}.`);
+      await page.render({ canvas: visualCanvas, canvasContext: visualContext, viewport: visualViewport }).promise;
+      const visualBlob = await new Promise<Blob>((resolve, reject) =>
+        visualCanvas.toBlob((result) => result ? resolve(result) : reject(new Error(`Could not preserve page ${pageNumber}.`)), "image/jpeg", 0.94),
       );
+      const visualBytes = new Uint8Array(await visualBlob.arrayBuffer());
+      visualCanvas.width = 0;
+      visualCanvas.height = 0;
+      visualSections.push({
+        properties: {
+          page: {
+            size: { width: Math.round(viewport.width * 20), height: Math.round(viewport.height * 20) },
+            margin: { top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0 },
+          },
+        },
+        children: [new docx.Paragraph({
+          children: [new docx.ImageRun({
+            type: "jpg",
+            data: visualBytes,
+            transformation: {
+              width: (viewport.width * 96) / 72,
+              height: (viewport.height * 96) / 72,
+            },
+            altText: { title: `Original PDF page ${pageNumber}`, description: "Visual copy preserving the original page layout, images, and tables." },
+          })],
+          spacing: { before: 0, after: 0 },
+        })],
+      });
     }
+    const [va, vb, vc, vd, ve, vf] = viewport.transform;
+    const textItems = content.items
+      .filter((item): item is typeof item & {
+        str: string;
+        transform: number[];
+        width: number;
+        height: number;
+        fontName: string;
+      } => "str" in item && "transform" in item && typeof item.str === "string" && Boolean(item.str.trim()))
+      .map((item) => {
+        const a = item.transform[0];
+        const b = item.transform[1];
+        const tx = item.transform[4];
+        const ty = item.transform[5];
+        return {
+          text: item.str,
+          x: va * tx + vc * ty + ve,
+          y: vb * tx + vd * ty + vf,
+          width: Math.max(0, item.width),
+          size: Math.max(5, Math.min(48, Math.hypot(va * a + vc * b, vb * a + vd * b))),
+          fontName: item.fontName,
+        };
+      })
+      .sort((left, right) => left.y - right.y || left.x - right.x);
+
+    let lines: Array<{
+      y: number;
+      size: number;
+      items: Array<{
+        text: string;
+        x: number;
+        y: number;
+        width: number;
+        size: number;
+        fontName: string;
+      }>;
+    }> = [];
+    for (const item of textItems) {
+      let line = lines.find((candidate) =>
+        Math.abs(candidate.y - item.y) <= Math.max(2, Math.min(candidate.size, item.size) * 0.42),
+      );
+      if (!line) {
+        line = { y: item.y, size: item.size, items: [] };
+        lines.push(line);
+      }
+      line.items.push(item);
+    }
+    lines.sort((left, right) => left.y - right.y);
+
+    let fallbackImageData: Uint8Array | undefined;
+    if (!lines.length) {
+      const renderScale = 2;
+      const imageViewport = page.getViewport({ scale: renderScale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(imageViewport.width);
+      canvas.height = Math.ceil(imageViewport.height);
+      const context = canvas.getContext("2d", { alpha: false });
+      if (!context) throw new Error(`Could not render scanned page ${pageNumber}.`);
+      await page.render({ canvas, canvasContext: context, viewport: imageViewport }).promise;
+      if (!ocrWorker) {
+        onProgress?.(pageNumber, pdf.numPages, "ocr-model");
+        const tesseract = await import("tesseract.js");
+        ocrWorker = await tesseract.createWorker("eng");
+      }
+      onProgress?.(pageNumber, pdf.numPages, "ocr");
+      const recognition = await ocrWorker.recognize(canvas);
+      const recognized = (recognition.data.blocks ?? []).flatMap((block) =>
+        block.paragraphs.flatMap((paragraph) => paragraph.lines),
+      );
+      lines = recognized.map((recognizedLine) => {
+        const items = recognizedLine.words
+          .filter((word) => word.text.trim())
+          .map((word) => ({
+            text: word.text,
+            x: word.bbox.x0 / renderScale,
+            y: word.bbox.y0 / renderScale,
+            width: (word.bbox.x1 - word.bbox.x0) / renderScale,
+            size: Math.max(5, (word.bbox.y1 - word.bbox.y0) / renderScale),
+            fontName: "Arial",
+          }));
+        return {
+          y: recognizedLine.bbox.y0 / renderScale,
+          size: Math.max(5, (recognizedLine.bbox.y1 - recognizedLine.bbox.y0) / renderScale),
+          items,
+        };
+      }).filter((line) => line.items.length > 0);
+      lines.sort((left, right) => left.y - right.y);
+      if (!lines.length) {
+        const blob = await new Promise<Blob>((resolve, reject) =>
+          canvas.toBlob((result) => result ? resolve(result) : reject(new Error(`Could not prepare scanned page ${pageNumber}.`)), "image/jpeg", 0.92),
+        );
+        fallbackImageData = new Uint8Array(await blob.arrayBuffer());
+      }
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+
+    const paragraphs: InstanceType<typeof docx.Paragraph>[] = [];
+    if (includeOriginalVisuals) {
+      paragraphs.push(new docx.Paragraph({
+        children: [new docx.TextRun({
+          text: `Editable text from page ${pageNumber}`,
+          bold: true,
+          size: 20,
+          font: "Arial",
+        })],
+        spacing: { after: 180 },
+      }));
+    }
+    if (lines.length) {
+      lines.forEach((line, index) => {
+        line.items.sort((left, right) => left.x - right.x);
+        const first = line.items[0];
+        const children: Array<InstanceType<typeof docx.TextRun>> = [];
+        let previousEnd = first.x;
+        for (const [itemIndex, item] of line.items.entries()) {
+          const gap = item.x - previousEnd;
+          if (itemIndex > 0 && gap > Math.max(12, item.size * 1.35)) {
+            const spaces = Math.max(2, Math.round(gap / (item.size * 0.32)));
+            children.push(new docx.TextRun(" ".repeat(Math.min(spaces, 40))));
+          } else if (itemIndex > 0 && gap > 1.5) {
+            children.push(new docx.TextRun(" "));
+          }
+          const fontInfo = content.styles[item.fontName];
+          const fontName = fontInfo?.fontFamily?.toLowerCase() ?? "";
+          children.push(new docx.TextRun({
+            text: item.text.trim(),
+            font: "Arial",
+            size: Math.round(item.size * 2),
+            bold: /bold|black|heavy|semibold/.test(fontName),
+            italics: /italic|oblique/.test(fontName),
+          }));
+          previousEnd = item.x + item.width;
+        }
+        const nextLine = lines[index + 1];
+        const verticalGap = nextLine ? Math.max(0, nextLine.y - line.y - line.size * 1.2) : 0;
+        paragraphs.push(new docx.Paragraph({
+          children,
+          indent: { left: Math.max(0, Math.round(first.x * 20)) },
+          spacing: {
+            before: index === 0 ? Math.max(0, Math.round((line.y - line.size) * 20)) : 0,
+            after: Math.round(verticalGap * 20),
+          },
+        }));
+      });
+    } else if (fallbackImageData && !includeOriginalVisuals) {
+      paragraphs.push(new docx.Paragraph({
+        children: [new docx.ImageRun({
+          type: "jpg",
+          data: fallbackImageData,
+          transformation: {
+            width: (viewport.width * 96) / 72,
+            height: (viewport.height * 96) / 72,
+          },
+        })],
+        spacing: { before: 0, after: 0 },
+      }));
+    } else if (!lines.length) {
+      paragraphs.push(new docx.Paragraph("No editable text was recognized on this page."));
+    }
+
+    editableSections.push({
+      properties: {
+        page: {
+          size: { width: Math.round(viewport.width * 20), height: Math.round(viewport.height * 20) },
+          margin: { top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0 },
+        },
+      },
+      children: paragraphs,
+    });
+  }
+  } finally {
+    await ocrWorker?.terminate();
   }
 
-  if (!paragraphs.length) {
-    paragraphs.push(
-      new docx.Paragraph("No selectable text was found in this PDF."),
-    );
-  }
-
-  const wordDocument = new docx.Document({
-    sections: [{ properties: {}, children: paragraphs }],
-  });
+  const wordDocument = new docx.Document({ sections: [...visualSections, ...editableSections] });
   return docx.Packer.toBlob(wordDocument);
 }
 

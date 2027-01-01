@@ -14,6 +14,7 @@ import {
   Image,
   LockKeyhole,
   RotateCw,
+  QrCode,
   ShieldCheck,
   Signature,
   Stamp,
@@ -33,6 +34,7 @@ import {
   downloadBlob,
   mergePdfFiles,
   convertPdfToJpg,
+  convertPdfToPng,
   convertPdfToCsv,
   comparePdfFiles,
   type CompressionLevel,
@@ -59,6 +61,8 @@ export type PdfTool =
   | "watermark"
   | "page-numbers"
   | "pdf-jpg"
+  | "pdf-png"
+  | "pdf-qr"
   | "jpg-pdf"
   | "repair"
   | "edit"
@@ -112,8 +116,12 @@ export default function PdfTools({
   const [userPassword, setUserPassword] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
   const [ocrProgress, setOcrProgress] = useState("");
+  const [wordProgress, setWordProgress] = useState("");
+  const [preserveWordVisuals, setPreserveWordVisuals] = useState(true);
   const [compressionProgress, setCompressionProgress] = useState("");
   const [compressionLevel, setCompressionLevel] = useState<CompressionLevel>("clear");
+  const [qrUrl, setQrUrl] = useState("");
+  const [qrDataUrl, setQrDataUrl] = useState("");
   const [pageNumber, setPageNumber] = useState(initialPage);
   const [preview, setPreview] = useState<{
     blob: Blob;
@@ -148,6 +156,8 @@ export default function PdfTools({
   const isWatermark = tool === "watermark";
   const isPageNumbers = tool === "page-numbers";
   const isPdfToJpg = tool === "pdf-jpg";
+  const isPdfToPng = tool === "pdf-png";
+  const isPdfToQr = tool === "pdf-qr";
   const isRepair = tool === "repair";
   const isEdit = tool === "edit";
   const isPdfToExcel = tool === "pdf-excel";
@@ -300,7 +310,7 @@ export default function PdfTools({
 
   const runTool = async () => {
     if (
-      (!files.length && !isHtmlToPdf) ||
+      (!files.length && !isHtmlToPdf && !isPdfToQr) ||
       (isMerge && files.length < 2) ||
       (isCompare && files.length < 2) ||
       (isOrganize && !arrangedPages.length) ||
@@ -317,7 +327,21 @@ export default function PdfTools({
     setComplete(false);
     setResultMessage("");
     try {
-      if (isMerge) {
+      if (isPdfToQr) {
+        const parsed = new URL(qrUrl.trim());
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+          throw new Error("Enter a shareable link that starts with http:// or https://.");
+        }
+        const qr = await import("qrcode");
+        setQrDataUrl(await qr.toDataURL(parsed.toString(), {
+          errorCorrectionLevel: "M",
+          margin: 4,
+          width: 480,
+          color: { dark: "#171527", light: "#ffffff" },
+        }));
+        setComplete(true);
+        setResultMessage("The QR code contains this link. Anyone who scans it needs access to the PDF URL.");
+      } else if (isMerge) {
         const blob = await mergePdfFiles(files);
         setPreview({
           blob,
@@ -351,6 +375,13 @@ export default function PdfTools({
           window.setTimeout(() => downloadBlob(blob, filename), index * 180),
         );
         setComplete(true);
+      } else if (isPdfToPng) {
+        const outputs = await convertPdfToPng(files[0]);
+        outputs.forEach(({ blob, filename }, index) =>
+          window.setTimeout(() => downloadBlob(blob, filename), index * 180),
+        );
+        setComplete(true);
+        setResultMessage(`Exported ${outputs.length} page${outputs.length === 1 ? "" : "s"} as high-resolution PNG images.`);
       } else if (isPdfToPptx) {
         const blob = await convertPdfToPowerPoint(files[0]);
         const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
@@ -392,7 +423,7 @@ export default function PdfTools({
         const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
         downloadBlob(blob, `${baseName}.csv`);
         setComplete(true);
-        setResultMessage("Text exported as a CSV file that opens in Excel.");
+        setResultMessage("Exported detected text rows and column spacing as an Excel-ready CSV.");
       } else if (isCompare) {
         const result = await comparePdfFiles(files[0], files[1]);
         setComplete(true);
@@ -472,10 +503,24 @@ export default function PdfTools({
           url: URL.createObjectURL(blob),
         });
       } else {
-        const blob = await convertPdfToWord(files[0]);
+        setWordProgress("Reading PDF text...");
+        const blob = await convertPdfToWord(files[0], (page, total, stage) => {
+          setWordProgress(
+            stage === "visual"
+              ? `Preserving original page ${page} of ${total}...`
+              : stage === "ocr-model"
+                ? "Loading English OCR model for scanned pages..."
+                : stage === "ocr"
+                  ? `Recognizing scanned page ${page} of ${total}...`
+                  : `Rebuilding editable text for page ${page} of ${total}...`,
+          );
+        }, preserveWordVisuals);
         const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
         downloadBlob(blob, `${filename}.docx`);
         setComplete(true);
+        setResultMessage(preserveWordVisuals
+          ? "Word document is ready with original page visuals and a separate editable text copy. Scanned text used on-device English OCR."
+          : "Word document is ready. Scanned text used on-device English OCR.");
       }
     } catch (cause) {
       setError(
@@ -486,6 +531,7 @@ export default function PdfTools({
     } finally {
       setWorking(false);
       setOcrProgress("");
+      setWordProgress("");
     }
   };
 
@@ -514,7 +560,9 @@ export default function PdfTools({
                 <Stamp size={19} />
               ) : isPageNumbers ? (
                 <Hash size={19} />
-              ) : isImageToPdf || isPdfToJpg ? (
+              ) : isPdfToQr ? (
+                <QrCode size={19} />
+              ) : isImageToPdf || isPdfToJpg || isPdfToPng ? (
                 <Image size={19} />
               ) : isEdit ? (
                 <PenLine size={19} />
@@ -550,6 +598,10 @@ export default function PdfTools({
                                 ? "Add page numbers"
                                 : isPdfToJpg
                                   ? "PDF to JPG"
+                                  : isPdfToPng
+                                    ? "PDF to PNG"
+                                    : isPdfToQr
+                                      ? "PDF to QR Code"
                                     : isPdfToPptx
                                       ? "PDF to PowerPoint"
                                   : isScan
@@ -601,6 +653,10 @@ export default function PdfTools({
                                 ? "Add page numbers to every page in this PDF."
                                 : isPdfToJpg
                                   ? "Export every page as a high-quality JPG image."
+                                  : isPdfToPng
+                                    ? "Export every page as a crisp, lossless PNG image."
+                                    : isPdfToQr
+                                      ? "Create a scannable QR code from a shareable PDF link."
                                   : isPdfToPptx
                                     ? "Export each PDF page as a slide image in PowerPoint."
                                   : isScan
@@ -612,7 +668,7 @@ export default function PdfTools({
                                       : isEdit
                                         ? "Add a text label to every page and save an edited copy."
                                         : isPdfToExcel
-                                          ? "Export selectable PDF text to a CSV file for Excel."
+                                          ? "Detect selectable text rows and column spacing for an Excel-ready CSV."
                                           : isCompare
                                             ? "Compare selectable text across two PDF files."
                                             : isHtmlToPdf
@@ -663,7 +719,7 @@ export default function PdfTools({
           />
           <button
             className="tool-file-picker"
-            hidden={isHtmlToPdf}
+            hidden={isHtmlToPdf || isPdfToQr}
             onClick={() => inputRef.current?.click()}
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
@@ -708,6 +764,34 @@ export default function PdfTools({
               <span>HTML content</span>
               <textarea value={htmlContent} onChange={(event) => setHtmlContent(event.target.value)} rows={12} spellCheck={false} />
             </label>
+          )}
+          {isPdfToQr && (
+            <>
+              <label className="tool-option-field">
+                <span>Shareable PDF link</span>
+                <input
+                  type="url"
+                  inputMode="url"
+                  autoComplete="url"
+                  value={qrUrl}
+                  onChange={(event) => {
+                    setQrUrl(event.target.value);
+                    setQrDataUrl("");
+                    setComplete(false);
+                  }}
+                  placeholder="https://example.com/document.pdf"
+                />
+                <small>Upload your PDF to a place people can access, then paste its link here. The QR code only contains the link.</small>
+              </label>
+              {qrDataUrl && (
+                <div className="qr-result">
+                  <img src={qrDataUrl} alt="QR code for the PDF link" />
+                  <a className="button-primary" href={qrDataUrl} download="pdf-link-qr.png">
+                    <FileUp size={16} /> Download QR PNG
+                  </a>
+                </div>
+              )}
+            </>
           )}
           {isRotate && (
             <label className="tool-option-field">
@@ -767,10 +851,23 @@ export default function PdfTools({
             </label>
           )}
           {isWord && (
-            <p className="tool-hint">
-              Selectable text is converted to editable Word content. Scanned
-              pages and complex page layouts may need adjustments.
-            </p>
+            <>
+              <label className="tool-check-field">
+                <input
+                  type="checkbox"
+                  checked={preserveWordVisuals}
+                  onChange={(event) => setPreserveWordVisuals(event.target.checked)}
+                />
+                <span>Keep original images and tables</span>
+              </label>
+              <p className="tool-hint">
+                When selected, the DOCX includes full-page visual copies followed by editable text pages. Scanned pages use English OCR; the first run downloads the model.
+              </p>
+            </>
+          )}
+          {isWord && working && <p className="tool-message" role="status">{wordProgress}</p>}
+          {isPdfToExcel && (
+            <p className="tool-hint">Column detection uses text spacing and works best on selectable tables. Scanned pages need OCR first; complex layouts may need spreadsheet cleanup.</p>
           )}
           {isOcr && (
             <p className="tool-hint">The first run downloads an English OCR model. Your PDF pages are recognized and rebuilt locally as a searchable copy.</p>
@@ -1040,7 +1137,8 @@ export default function PdfTools({
             className="button-primary"
             disabled={
               working ||
-              (!files.length && !isHtmlToPdf) ||
+              (!files.length && !isHtmlToPdf && !isPdfToQr) ||
+              (isPdfToQr && !qrUrl.trim()) ||
               (isHtmlToPdf && !htmlContent.trim()) ||
               ((isMerge || isCompare) && files.length < 2) ||
               (isOrganize && arrangedPages.length === 0) ||
@@ -1069,7 +1167,9 @@ export default function PdfTools({
               <Stamp size={16} />
             ) : isPageNumbers ? (
               <Hash size={16} />
-            ) : isImageToPdf || isPdfToJpg ? (
+            ) : isPdfToQr ? (
+              <QrCode size={16} />
+            ) : isImageToPdf || isPdfToJpg || isPdfToPng ? (
               <Image size={16} />
             ) : isEdit ? (
               <PenLine size={16} />
@@ -1100,6 +1200,10 @@ export default function PdfTools({
                     ? "Split into pages"
                     : isPdfToJpg
                       ? "Convert to JPG"
+                                        : isPdfToPng
+                                          ? "Convert to PNG"
+                                          : isPdfToQr
+                                            ? "Generate QR Code"
                       : isPdfToPptx
                         ? "Convert to PowerPoint"
                       : isRotate
@@ -1115,7 +1219,7 @@ export default function PdfTools({
                                 : isEdit
                                   ? "Preview edited PDF"
                                   : isPdfToExcel
-                                    ? "Export CSV for Excel"
+                                    ? "Export table CSV"
                                     : isCompare
                                       ? "Compare PDFs"
                                       : isPdfToPptx

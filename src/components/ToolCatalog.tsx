@@ -12,6 +12,7 @@ import {
   LockKeyhole,
   PenLine,
   RotateCw,
+  QrCode,
   ScanLine,
   Search,
   ShieldCheck,
@@ -76,7 +77,7 @@ const tools: ToolEntry[] = [
   {
     id: "pdf-word",
     name: "PDF to Word",
-    description: "Extract selectable text into an editable Word document.",
+    description: "Preserve page visuals and create a separate editable text copy.",
     category: "Convert from PDF",
     icon: FileType2,
     available: "word",
@@ -92,7 +93,7 @@ const tools: ToolEntry[] = [
   {
     id: "pdf-excel",
     name: "PDF to Excel",
-    description: "Export selectable PDF text to a CSV file for Excel.",
+    description: "Detect text rows and column spacing for an Excel-ready CSV.",
     category: "Convert from PDF",
     icon: FileSpreadsheet,
     available: "pdf-excel",
@@ -136,6 +137,22 @@ const tools: ToolEntry[] = [
     category: "Convert from PDF",
     icon: FileImage,
     available: "pdf-jpg",
+  },
+  {
+    id: "pdf-png",
+    name: "PDF to PNG",
+    description: "Export each PDF page as a high-resolution PNG image.",
+    category: "Convert from PDF",
+    icon: FileImage,
+    available: "pdf-png",
+  },
+  {
+    id: "pdf-qr",
+    name: "PDF to QR Code",
+    description: "Create a scannable QR code from a shareable PDF link.",
+    category: "Other tools",
+    icon: QrCode,
+    available: "pdf-qr",
   },
   {
     id: "jpg-pdf",
@@ -337,8 +354,8 @@ export default function ToolCatalog({ onSelect }: Props) {
         </div>
       )}
       <p className="catalog-footnote">
-        PDF to Word currently extracts selectable text. Scanned pages and
-        complex layouts may need adjustments.
+        PDF to Word rebuilds selectable text and keeps scanned pages as images.
+        PDF to Excel estimates rows and columns from text spacing.
       </p>
     </section>
   );

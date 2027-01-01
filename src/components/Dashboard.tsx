@@ -13,10 +13,11 @@ import {
   Search,
   SlidersHorizontal,
   RotateCw,
+  QrCode,
   ShieldCheck,
   Stamp,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import DocumentCard from "./DocumentCard";
 import Brand from "./Brand";
 import PdfTools, { type PdfTool } from "./PdfTools";
@@ -46,20 +47,29 @@ export default function Dashboard({
   const homeTools: { name: string; description: string; icon: typeof Files; color: string; tool?: PdfTool }[] = [
     { name: "Split PDF", description: "Separate pages into individual files", icon: Files, color: "blue", tool: "split" },
     { name: "Merge PDF", description: "Combine PDFs in the order you want", icon: Combine, color: "orange", tool: "merge" },
-    { name: "Compress PDF", description: "Optimize PDF streams without changing page content", icon: FileType2, color: "red" },
+    { name: "Compress PDF", description: "Make PDFs smaller with adjustable clarity", icon: FileType2, color: "red", tool: "compress" },
     { name: "PDF to JPG", description: "Turn PDF pages into images", icon: FileImage, color: "teal", tool: "pdf-jpg" },
+    { name: "PDF to PNG", description: "Export clear, lossless page images", icon: FileImage, color: "teal", tool: "pdf-png" },
+    { name: "PDF to QR Code", description: "Make a QR code from a shareable link", icon: QrCode, color: "slate", tool: "pdf-qr" },
     { name: "JPG to PDF", description: "Create a PDF from your images", icon: FileImage, color: "green", tool: "jpg-pdf" },
-    { name: "PDF to Word", description: "Extract text into an editable file", icon: FileType2, color: "amber", tool: "word" },
+    { name: "PDF to Word", description: "Keep page visuals and edit extracted text", icon: FileType2, color: "amber", tool: "word" },
     { name: "Organize PDF", description: "Reorder or remove pages", icon: Grid2X2, color: "purple", tool: "organize" },
     { name: "Add watermark", description: "Stamp text or an image on pages", icon: Stamp, color: "pink", tool: "watermark" },
     { name: "Rotate PDF", description: "Rotate pages to the right direction", icon: RotateCw, color: "rose", tool: "rotate" },
-    { name: "Protect PDF", description: "Keep a PDF private with a password", icon: ShieldCheck, color: "slate" },
+    { name: "Protect PDF", description: "Keep a PDF private with a password", icon: ShieldCheck, color: "slate", tool: "protect" },
   ];
   const [query, setQuery] = useState("");
   const [dragging, setDragging] = useState(false);
   const [list, setList] = useState(false);
   const [activeTool, setActiveTool] = useState<PdfTool | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (active !== "Home" || window.location.hash !== "#home-footer") return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("home-footer")?.scrollIntoView({ block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [active]);
   const shown = useMemo(
     () =>
       docs.filter(
@@ -171,6 +181,37 @@ export default function Dashboard({
                 </button>
               ))}
             </div>
+            <footer className="home-simple-footer" id="home-footer">
+              <div className="home-footer-card">
+                <div className="home-simple-footer-main">
+                  <div className="home-simple-footer-brand">
+                    <Brand />
+                    <p>Simple tools for getting more from your PDFs.</p>
+                  </div>
+                  <nav className="home-simple-footer-links" aria-label="Quick links">
+                    <strong>Quick links</strong>
+                    <button onClick={() => inputRef.current?.click()}>Open a PDF</button>
+                    <button onClick={() => onNavigate("PDF Tools")}>All PDF tools</button>
+                    <button onClick={() => onNavigate("Home")}>Home</button>
+                  </nav>
+                  <nav className="home-simple-footer-links" aria-label="Popular tools">
+                    <strong>Popular tools</strong>
+                    <button onClick={() => setActiveTool("merge")}>Merge PDFs</button>
+                    <button onClick={() => setActiveTool("compress")}>Compress PDF</button>
+                    <button onClick={() => setActiveTool("word")}>PDF to Word</button>
+                  </nav>
+                  <div className="home-simple-footer-private">
+                    <ShieldCheck size={19} />
+                    <span><strong>Your files stay on your device</strong><small>Free to use · No account needed</small></span>
+                  </div>
+                </div>
+                <div className="home-simple-footer-bottom">
+                  <span>© {new Date().getFullYear()} PDFly. All rights reserved.</span>
+                  <span>Read, organize, and convert with clarity.</span>
+                </div>
+                <div className="home-footer-wordmark" aria-hidden="true">PDFLY</div>
+              </div>
+            </footer>
           </section>
         )}
         <section className="welcome-row" hidden={active === "PDF Tools" || active === "Home"}>
