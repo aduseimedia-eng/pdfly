@@ -14,7 +14,7 @@ export async function preparePdfPrint(pdf: PDFDocumentProxy, options: PrintOptio
   printRoot.className = "pdfly-print-root";
   printRoot.setAttribute("aria-hidden", "true");
   const style = document.createElement("style");
-  style.textContent = ".pdfly-print-root{display:none} @media print{body > :not(.pdfly-print-root){display:none!important} html,body{margin:0!important;padding:0!important} .pdfly-print-root{display:block!important} .pdf-print-page{margin:0;padding:0;overflow:hidden;break-after:page;page-break-after:always} .pdf-print-page:last-child{break-after:auto;page-break-after:auto} .pdf-print-page img{display:block;width:100%;height:100%}}";
+  style.textContent = ".pdfly-print-root{display:none} @media print{body > :not(.pdfly-print-root){display:none!important} html,body{margin:0!important;padding:0!important;background:#fff!important} .pdfly-print-root{display:block!important;print-color-adjust:exact;-webkit-print-color-adjust:exact} .pdf-print-page{margin:0;padding:0;overflow:hidden;break-after:page;page-break-after:always} .pdf-print-page:last-child{break-after:auto;page-break-after:auto} .pdf-print-page img{display:block;width:100%;height:100%;max-width:none!important;max-height:none!important}}";
   document.head.appendChild(style);
   document.body.appendChild(printRoot);
   const urls: string[] = [];
@@ -38,8 +38,8 @@ export async function preparePdfPrint(pdf: PDFDocumentProxy, options: PrintOptio
       checkCancelled();
       const rotation = (((page.rotate + options.rotation) % 360) + 360) % 360;
       const original = page.getViewport({ scale: 1, rotation });
-      // Bound each canvas while keeping normal pages close to 144 dpi.
-      const scale = Math.min(2, 4096 / Math.max(original.width, original.height), Math.sqrt(16000000 / (original.width * original.height)));
+      // Render normal pages at 216 dpi, while bounding unusually large pages.
+      const scale = Math.min(3, 4096 / Math.max(original.width, original.height), Math.sqrt(16000000 / (original.width * original.height)));
       const viewport = page.getViewport({ scale, rotation });
       const canvas = document.createElement("canvas");
       canvas.width = Math.ceil(viewport.width);
