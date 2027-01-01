@@ -4593,3 +4593,33 @@ input:focus-visible {
 .dark-theme .word-conversion-success-icon { background: #365c43; }
 .dark-theme .word-conversion-success p { color: #bfdfca; }
 .dark-theme .word-conversion-success button { color: #9ee3b4; }
+
+/* Split PDF page selection */
+.split-selector { margin-top: 28px; color: #242137; }
+.split-selector-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.split-selector-header h3 { margin: 0; font-size: 20px; }
+.split-selector-header p { margin: 6px 0 0; color: #686579; font-size: 14px; }
+.split-selection-actions { display: flex; gap: 8px; }
+.split-selection-actions button, .split-range button { padding: 9px 13px; border: 1px solid #d6cee9; border-radius: 8px; background: #fff; color: #5637a4; font-weight: 600; cursor: pointer; }
+.split-selection-actions button:disabled, .split-range button:disabled { opacity: .5; cursor: default; }
+.split-range { margin-top: 20px; }
+.split-range label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 600; }
+.split-range > div { display: flex; gap: 8px; }
+.split-range input { min-width: 0; width: 220px; padding: 10px 12px; border: 1px solid #cbc6d6; border-radius: 8px; background: white; color: #242137; font: inherit; }
+.split-range p { margin: 6px 0; color: #ae2936; font-size: 13px; }
+.split-selection-count { color: #605b71; font-size: 13px; font-weight: 600; margin: 20px 0 10px; }
+.split-page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.split-page-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; padding: 12px 8px; border: 2px solid #e3deea; border-radius: 12px; color: #373148; background: #fff; font-weight: 600; cursor: pointer; }
+.split-page-card:hover { border-color: #a28ae2; }
+.split-page-card.is-selected { border-color: #7852d8; background: #f3efff; color: #4f319b; }
+.split-page-card:focus-visible, .split-selection-actions button:focus-visible, .split-range button:focus-visible { outline: 3px solid #9a7ce9; outline-offset: 2px; }
+.split-check { position: absolute; top: 9px; right: 9px; width: 20px; height: 20px; border: 1px solid #c4bcd2; border-radius: 50%; background: white; color: white; font-size: 13px; line-height: 18px; z-index: 1; }
+.is-selected .split-check { background: #7852d8; border-color: #7852d8; }
+.split-thumbnail { display: flex; justify-content: center; align-items: center; width: 100%; height: 120px; overflow: hidden; }
+.split-thumbnail canvas { box-shadow: 0 2px 7px #24174026; }
+.split-output-options { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 24px 0 0; padding: 18px; border: 1px solid #ded8ea; border-radius: 12px; color: #242137; background: #fff; }
+.split-output-options legend { padding: 0 6px; font-weight: 700; }
+.split-output-options label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.split-output-options input { accent-color: #7852d8; }
+.split-output-options p { flex-basis: 100%; margin: 0; color: #686579; font-size: 12px; line-height: 1.5; }
+@media (max-width: 600px) { .split-selector-header { flex-direction: column; } .split-page-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); } }

@@ -46,7 +46,7 @@ export default function Dashboard({
   onOpenSidebar,
 }: Props) {
   const homeTools: { name: string; description: string; icon: typeof Files; color: string; tool?: PdfTool }[] = [
-    { name: "Split PDF", description: "Separate pages into individual files", icon: Files, color: "blue", tool: "split" },
+    { name: "Split PDF", description: "Select and preview pages to save", icon: Files, color: "blue", tool: "split" },
     { name: "Merge PDF", description: "Combine PDFs in the order you want", icon: Combine, color: "orange", tool: "merge" },
     { name: "Compress PDF", description: "Make PDFs smaller with adjustable clarity", icon: FileType2, color: "red", tool: "compress" },
     { name: "PDF to JPG", description: "Turn PDF pages into images", icon: FileImage, color: "teal", tool: "pdf-jpg" },

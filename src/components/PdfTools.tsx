@@ -48,10 +48,11 @@ import {
   removePdfPage,
   rotatePdf,
   signPdf,
-  splitPdfIntoPages,
   watermarkPdf,
 } from "../lib/pdfTools";
 import WordPdfPreview from "./WordPdfPreview";
+import SplitPageSelector from "./SplitPageSelector";
+import { splitSelectedPages } from "../lib/splitPdf";
 
 async function downloadImages(outputs: Array<{ blob: Blob; filename: string }>, sourceName: string, format: string) {
   if (outputs.length === 1) { downloadBlob(outputs[0].blob, outputs[0].filename); return; }
@@ -129,6 +130,9 @@ export default function PdfTools({
   const [arrangedPages, setArrangedPages] = useState<ArrangedPage[]>([]);
   const [draggedPage, setDraggedPage] = useState<number | null>(null);
   const [working, setWorking] = useState(false);
+  const [splitSelection, setSplitSelection] = useState<number[]>([]);
+  const [splitMode, setSplitMode] = useState<"combined" | "separate">("combined");
+  const [splitProgress, setSplitProgress] = useState("");
   const [error, setError] = useState("");
   const [complete, setComplete] = useState(false);
   const [signatureMode, setSignatureMode] = useState<"draw" | "type">("draw");
@@ -157,6 +161,7 @@ export default function PdfTools({
     blob: Blob;
     filename: string;
     url: string;
+    download?: { blob: Blob; filename: string };
   } | null>(null);
   const [placement, setPlacement] = useState<"left" | "center" | "right">(
     "center",
@@ -291,7 +296,7 @@ export default function PdfTools({
   };
 
   const addFiles = (selected: FileList | null) => {
-    if (!selected || (isWord && working)) return;
+    if (!selected || ((isWord || isSplit) && working)) return;
     setError("");
     setComplete(false);
     if (isWord) setWordDownload(null);
@@ -316,6 +321,7 @@ export default function PdfTools({
       void appendOrganizeFiles(accepted);
       return;
     }
+    if (isSplit) setSplitSelection([]);
     setFiles((current) => (isMerge || isCompare ? [...current, ...accepted] : [accepted[0]]));
   };
 
@@ -345,6 +351,7 @@ export default function PdfTools({
       (isMerge && files.length < 2) ||
       (isCompare && files.length < 2) ||
       (isOrganize && !arrangedPages.length) ||
+      (isSplit && !splitSelection.length) ||
       (isEdit && !editText.trim()) ||
       (isProtect && (userPassword.trim().length < 8 || ownerPassword.trim().length < 8)) ||
       (isUnlock && !userPassword.trim()) ||
@@ -381,15 +388,11 @@ export default function PdfTools({
           url: URL.createObjectURL(blob),
         });
       } else if (isSplit) {
-        const outputs = await splitPdfIntoPages(files[0]);
-        const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
-        outputs.forEach((blob, index) =>
-          window.setTimeout(
-            () => downloadBlob(blob, `${baseName}-page-${String(index + 1).padStart(2, "0")}.pdf`),
-            index * 180,
-          ),
-        );
-        setComplete(true);
+        setSplitProgress("Preparing selected pages...");
+        const output = await splitSelectedPages(files[0], splitSelection, splitMode === "separate", (page, total) => setSplitProgress(`Preparing file ${page} of ${total}...`));
+        setPreview({ blob: output.preview, filename: output.previewFilename, url: URL.createObjectURL(output.preview), download: { blob: output.download, filename: output.downloadFilename } });
+        setResultMessage(splitMode === "separate" ? "Your selected pages were downloaded as separate PDFs in a ZIP file." : "Your selected pages were downloaded as one PDF.");
+        setSplitProgress("");
       } else if (isRotate || isWatermark || isPageNumbers || isRepair) {
         const blob = isRotate
           ? await rotatePdf(files[0], rotationDegrees)
@@ -688,7 +691,7 @@ export default function PdfTools({
                       : isOrganize
                         ? "Add PDFs, arrange or remove pages, then preview the result."
                         : isSplit
-                          ? "Create a separate PDF file for every page."
+                          ? "Select and preview pages before saving your new PDF."
                           : isRotate
                             ? "Rotate every page and save a new copy."
                             : isWatermark
@@ -755,7 +758,7 @@ export default function PdfTools({
                     : "application/pdf,.pdf"}
             capture={isScan ? "environment" : undefined}
             multiple={isMerge || isOrganize || isImageToPdf || isCompare}
-            disabled={isWord && working}
+            disabled={(isWord || isSplit) && working}
             hidden
             onChange={(event) => {
               addFiles(event.target.files);
@@ -767,7 +770,7 @@ export default function PdfTools({
           <button
             className="tool-file-picker"
             hidden={isHtmlToPdf || isPdfToQr}
-            disabled={isWord && working}
+            disabled={(isWord || isSplit) && working}
             onClick={() => inputRef.current?.click()}
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
@@ -784,7 +787,7 @@ export default function PdfTools({
                   ? "Add more images"
                   : isCompare
                     ? "Choose the second PDF"
-                    : isWord ? "Change PDF" : "Add more PDFs"
+                    : (isWord || isSplit) ? "Change PDF" : "Add more PDFs"
                 : isImageToPdf
                   ? "Choose JPG or PNG images"
                   : isWordPdf
@@ -807,6 +810,16 @@ export default function PdfTools({
                       : "Select one file, or drop it here"}
             </span>
           </button>
+          {isSplit && files[0] && <>
+            <SplitPageSelector file={files[0]} selected={splitSelection} onChange={(pages) => { setSplitSelection(pages); setComplete(false); }} disabled={working} />
+            <fieldset className="split-output-options" disabled={working}>
+              <legend>Download format</legend>
+              <label><input type="radio" name="split-output" checked={splitMode === "combined"} onChange={() => setSplitMode("combined")} /> One PDF with selected pages</label>
+              <label><input type="radio" name="split-output" checked={splitMode === "separate"} onChange={() => setSplitMode("separate")} /> Separate PDFs in a ZIP file</label>
+              <p>Your original file stays unchanged. Forms, signatures, and bookmarks may not be preserved.</p>
+            </fieldset>
+            {working && <p className="tool-message" role="status">{splitProgress}</p>}
+          </>}
           {isHtmlToPdf && (
             <label className="tool-option-field html-content-field">
               <span>HTML content</span>
@@ -985,12 +998,13 @@ export default function PdfTools({
                     <button
                       className="icon-button remove-file"
                       aria-label={`Remove ${file.name}`}
-                      disabled={isWord && working}
+                      disabled={(isWord || isSplit) && working}
                       onClick={() => {
                         setFiles((current) =>
                           current.filter((_, fileIndex) => fileIndex !== index),
                         );
                         if (isWord) { setWordDownload(null); setComplete(false); setResultMessage(""); }
+                        if (isSplit) { setSplitSelection([]); setComplete(false); setResultMessage(""); }
                       }}
                     >
                       <Trash2 size={15} />
@@ -1217,6 +1231,7 @@ export default function PdfTools({
               (isHtmlToPdf && !htmlContent.trim()) ||
               ((isMerge || isCompare) && files.length < 2) ||
               (isOrganize && arrangedPages.length === 0) ||
+              (isSplit && splitSelection.length === 0) ||
               (isSign && signatureMode === "draw" && !signatureDrawn) ||
               (isEdit && !editText.trim()) ||
               (isProtect && (userPassword.trim().length < 8 || ownerPassword.trim().length < 8)) ||
@@ -1276,7 +1291,7 @@ export default function PdfTools({
                     : isOrganize
                       ? "Preview organized PDF"
                   : isSplit
-                    ? "Split into pages"
+                    ? "Preview selected pages"
                     : isPdfToJpg
                       ? "Convert to JPG"
                                         : isPdfToPng
@@ -1333,7 +1348,9 @@ export default function PdfTools({
             <header className="pdf-preview-header">
               <div>
                 <h2 id="pdf-preview-title">
-                  {isSign
+                  {isSplit
+                    ? "Selected pages preview"
+                    : isSign
                     ? "Signed PDF preview"
                     : isRemove
                       ? "Edited PDF preview"
@@ -1362,6 +1379,7 @@ export default function PdfTools({
                                   : "Merged PDF preview"}
                 </h2>
                 <span>{preview.filename}</span>
+                {isSplit && splitMode === "separate" && <span>Each selected page will be downloaded as a separate PDF in a ZIP file.</span>}
                 {(isCompress || isOcr) && resultMessage && <span>{resultMessage}</span>}
               </div>
               <button
@@ -1387,12 +1405,12 @@ export default function PdfTools({
               <button
                 className="button-primary"
                 onClick={() => {
-                  downloadBlob(preview.blob, preview.filename);
+                  downloadBlob(preview.download?.blob ?? preview.blob, preview.download?.filename ?? preview.filename);
                   setPreview(null);
                   setComplete(true);
                 }}
               >
-                <FileUp size={16} /> Download PDF
+                <FileUp size={16} /> {preview.download?.filename.endsWith(".zip") ? "Download ZIP" : "Download PDF"}
               </button>
             </footer>
           </section>

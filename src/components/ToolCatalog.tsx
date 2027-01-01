@@ -61,7 +61,7 @@ const tools: ToolEntry[] = [
   {
     id: "split",
     name: "Split PDF",
-    description: "Save every page as a separate PDF file.",
+    description: "Select and preview pages, then save them as one or separate PDFs.",
     category: "Organize PDF",
     icon: Grid2X2,
     available: "split",
