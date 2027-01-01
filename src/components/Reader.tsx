@@ -16,11 +16,13 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { PdfDocument } from "../types";
 import { pdfjsAssetOptions } from "../lib/pdfjsOptions";
 import { findTextMatches, pageText, type TextMatch } from "../lib/textSearch";
 import { preparePdfPrint, type PreparedPdfPrint } from "../lib/pdfPrint";
+import { openOriginalPdfForPrinting } from "../lib/nativePdfPrint";
 import PdfCanvas from "./PdfCanvas";
 import PdfTools, { type PdfTool } from "./PdfTools";
 import TopToolsMenu from "./TopToolsMenu";
@@ -89,10 +91,24 @@ export default function Reader({
     if (!pdfDocument || printJob.current) return;
     printView.current?.dispose();
     printView.current = null;
+    setPrintError("");
+    setPrintMessage("");
+
+    // Browsers can print the original PDF directly, without putting it through
+    // an HTML print layout or converting its pages to images.
+    if (!isTauri() && fileDoc.file) {
+      try {
+        openOriginalPdfForPrinting(fileDoc.file);
+        setPrintMessage("Opened the original PDF in a new tab. Use its Print button or Ctrl+P to print.");
+      } catch (error) {
+        setPrintError(error instanceof Error ? error.message : "Could not open the original PDF for printing.");
+      }
+      return;
+    }
+
     const controller = new AbortController();
     printJob.current = controller;
     setPrinting(true);
-    setPrintError("");
     setPrintMessage("Preparing your document for printing...");
     try {
       const view = await preparePdfPrint(pdfDocument, {
@@ -111,7 +127,7 @@ export default function Reader({
       if (printJob.current === controller) printJob.current = null;
       if (!controller.signal.aborted) { setPrinting(false); setPrintMessage(""); }
     }
-  }, [pdfDocument, rotation]);
+  }, [pdfDocument, fileDoc.file, rotation]);
   useEffect(() => () => {
     printJob.current?.abort();
     printView.current?.dispose();
@@ -294,10 +310,10 @@ export default function Reader({
           </button>
         </div>
       </header>
-      {(printing || printError) && (
+      {(printing || printError || printMessage) && (
         <div className={`reader-print-message ${printError ? "is-error" : ""}`} role={printError ? "alert" : "status"}>
           <span>{printError || printMessage}</span>
-          {printError && <button onClick={() => setPrintError("")} aria-label="Dismiss print error"><X size={16} /></button>}
+          {!printing && <button onClick={() => { setPrintError(""); setPrintMessage(""); }} aria-label="Dismiss print message"><X size={16} /></button>}
         </div>
       )}
       <div className="reader-toolbar">
