@@ -2,6 +2,7 @@ import type { PDFPage, TransformationMatrix } from "pdf-lib";
 import type { ISectionOptions } from "docx";
 type TesseractWorker = import("tesseract.js").Worker;
 import { pdfjsAssetOptions } from "./pdfjsOptions";
+import { signatureOrigin, type PdfSignaturePosition } from "./signaturePlacement";
 
 export async function mergePdfFiles(files: File[]): Promise<Blob> {
   if (files.length < 2)
@@ -822,57 +823,17 @@ export async function convertPdfToWord(
 export async function signPdf(
   file: File,
   pageNumber: number,
-  placement: "left" | "center" | "right",
-  typedSignature: string,
-  drawnSignature?: Uint8Array,
+  position: PdfSignaturePosition,
+  signature: Uint8Array,
 ): Promise<Blob> {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, degrees } = await import("pdf-lib");
   const pdf = await PDFDocument.load(await file.arrayBuffer());
   const page = pdf.getPages()[pageNumber - 1];
-  if (!page) {
-    throw new Error(`Page ${pageNumber} does not exist in this PDF.`);
-  }
-
-  const { width } = page.getSize();
-  const bottomMargin = 48;
-  if (drawnSignature?.length) {
-    const image = await pdf.embedPng(drawnSignature);
-    const scale = Math.min(1, 190 / image.width, 56 / image.height);
-    const imageWidth = image.width * scale;
-    const imageHeight = image.height * scale;
-    const x =
-      placement === "left"
-        ? 48
-        : placement === "center"
-          ? (width - imageWidth) / 2
-          : width - imageWidth - 48;
-    page.drawImage(image, {
-      x,
-      y: bottomMargin,
-      width: imageWidth,
-      height: imageHeight,
-    });
-  } else {
-    const signature = typedSignature.trim();
-    if (!signature) throw new Error("Add or draw a signature first.");
-    const font = await pdf.embedFont(StandardFonts.TimesRomanItalic);
-    const fontSize = 26;
-    const signatureWidth = font.widthOfTextAtSize(signature, fontSize);
-    const x =
-      placement === "left"
-        ? 48
-        : placement === "center"
-          ? (width - signatureWidth) / 2
-          : width - signatureWidth - 48;
-    page.drawText(signature, {
-      x,
-      y: bottomMargin,
-      size: fontSize,
-      font,
-      color: rgb(0.12, 0.15, 0.24),
-    });
-  }
-
+  if (!page) throw new Error(`Page ${pageNumber} does not exist in this PDF.`);
+  if (!signature.length) throw new Error("Add a signature first.");
+  const { x, y } = signatureOrigin(position);
+  const image = await pdf.embedPng(signature);
+  page.drawImage(image, { x, y, width: position.width, height: position.height, rotate: degrees(position.rotation) });
   const bytes = await pdf.save();
   return new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
 }

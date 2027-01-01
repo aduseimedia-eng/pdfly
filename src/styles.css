@@ -4647,3 +4647,32 @@ input:focus-visible {
 .dark-theme .word-tool-workspace .tool-file-number { color: #d2c1f5; }
 .dark-theme .word-tool-workspace .tool-success { color: #9ee3b4; }
 .dark-theme .word-tool-workspace .tool-error { color: #ffabb8; }
+
+/* Signature placement */
+.tool-workspace .sign-options { margin-top: 24px; }
+.tool-workspace .signature-mode-switch { margin: 0 0 14px; gap: 4px; padding: 4px; border-radius: 9px; }
+.tool-workspace .signature-mode-switch button { min-height: 40px; padding: 0 16px; border-radius: 7px; color: #514b5b; font-size: 14px; font-weight: 600; }
+.tool-workspace .signature-mode-switch button.selected { color: #5937ad; }
+.tool-workspace .signature-pad-wrap { border-radius: 10px; }
+.tool-workspace .signature-pad { height: 150px; }
+.tool-workspace .signature-pad-caption { min-height: 42px; padding: 0 14px; color: #615b6a; font-size: 14px; }
+.tool-workspace .signature-pad-caption button { font-size: 14px; font-weight: 600; }
+.tool-workspace .typed-signature-field { color: #413a4b; font-size: 14px; font-weight: 600; }
+.tool-workspace .typed-signature-field input { height: 44px; padding: 0 12px; font-size: 16px; }
+.sign-placement { margin-top: 28px; }
+.sign-placement-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.sign-placement-heading h3 { margin: 0; color: #292435; font-size: 20px; }
+.sign-placement-heading p { margin: 6px 0 0; color: #5e586b; font-size: 14px; line-height: 1.5; }
+.sign-page-controls { display: flex; flex: none; align-items: center; gap: 10px; color: #40394c; font-size: 14px; font-weight: 600; }
+.sign-page-controls button { min-height: 38px; padding: 0 10px; border: 1px solid #d6cee9; border-radius: 8px; background: #fff; color: #5637a4; font-size: 14px; font-weight: 600; }
+.sign-page-controls button:disabled { opacity: .45; }
+.sign-preview-stage { display: flex; justify-content: center; padding: 22px; overflow: auto; border: 1px solid #ded9e5; border-radius: 12px; background: #eeebf2; }
+.sign-page-surface { position: relative; width: min(100%, 700px); height: fit-content; background: white; box-shadow: 0 4px 18px #30244324; touch-action: none; }
+.sign-page-surface.can-place { cursor: crosshair; }
+.sign-page-surface:focus-visible { outline: 3px solid #7852d8; outline-offset: 4px; }
+.sign-page-surface canvas { display: block; width: 100%; height: auto; }
+.sign-position-marker { position: absolute; transform: translate(-50%, -50%); outline: 2px dashed #7852d8; outline-offset: 3px; pointer-events: none; }
+.sign-position-marker img { display: block; width: 100%; height: 100%; }
+.sign-placement-status { margin: 10px 0 0; color: #514b5b; font-size: 14px; }
+.tool-workspace .sign-options > .tool-hint { color: #5e586b; font-size: 14px; }
+@media (max-width: 700px) { .sign-placement-heading { flex-direction: column; } .sign-preview-stage { padding: 12px; } .sign-page-controls { flex-wrap: wrap; } }

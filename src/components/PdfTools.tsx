@@ -51,6 +51,7 @@ import {
   watermarkPdf,
 } from "../lib/pdfTools";
 import WordPdfPreview from "./WordPdfPreview";
+import SignPlacementPreview, { type SignatureImage, type SignaturePosition } from "./SignPlacementPreview";
 import SplitPageSelector from "./SplitPageSelector";
 import { splitSelectedPages } from "../lib/splitPdf";
 
@@ -138,6 +139,8 @@ export default function PdfTools({
   const [signatureMode, setSignatureMode] = useState<"draw" | "type">("draw");
   const [signatureText, setSignatureText] = useState("");
   const [signatureDrawn, setSignatureDrawn] = useState(false);
+  const [signatureImage, setSignatureImage] = useState<SignatureImage | null>(null);
+  const [signaturePosition, setSignaturePosition] = useState<SignaturePosition | null>(null);
   const [watermarkText, setWatermarkText] = useState("CONFIDENTIAL");
   const [rotationDegrees, setRotationDegrees] = useState(90);
   const [editText, setEditText] = useState("");
@@ -163,9 +166,6 @@ export default function PdfTools({
     url: string;
     download?: { blob: Blob; filename: string };
   } | null>(null);
-  const [placement, setPlacement] = useState<"left" | "center" | "right">(
-    "center",
-  );
   const inputRef = useRef<HTMLInputElement>(null);
   const signatureRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
@@ -248,6 +248,35 @@ export default function PdfTools({
     [preview],
   );
 
+  const cropSignature = (canvas: HTMLCanvasElement): SignatureImage | null => {
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let left = canvas.width, top = canvas.height, right = -1, bottom = -1;
+    for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
+      if (pixels[(y * canvas.width + x) * 4 + 3] > 0) { left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y); }
+    }
+    if (right < left || bottom < top) return null;
+    const result = document.createElement("canvas");
+    result.width = right - left + 1; result.height = bottom - top + 1;
+    result.getContext("2d")?.drawImage(canvas, left, top, result.width, result.height, 0, 0, result.width, result.height);
+    return { url: result.toDataURL("image/png"), width: result.width, height: result.height };
+  };
+
+  useEffect(() => {
+    setSignaturePosition(null);
+    if (signatureMode !== "type" || !signatureText.trim()) { setSignatureImage(null); return; }
+    const canvas = document.createElement("canvas");
+    canvas.width = 1400; canvas.height = 180;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.fillStyle = "#282536";
+    context.font = "italic 100px Georgia, serif";
+    context.textBaseline = "middle";
+    context.fillText(signatureText.trim(), 12, 90, canvas.width - 24);
+    setSignatureImage(cropSignature(canvas));
+  }, [signatureMode, signatureText]);
+
   const getSignaturePoint = (event: PointerEvent<HTMLCanvasElement>) => {
     const canvas = signatureRef.current;
     if (!canvas) return null;
@@ -285,6 +314,7 @@ export default function PdfTools({
   };
 
   const stopDrawing = () => {
+    if (drawingRef.current && signatureRef.current) { setSignatureImage(cropSignature(signatureRef.current)); setSignaturePosition(null); }
     drawingRef.current = false;
   };
 
@@ -293,10 +323,12 @@ export default function PdfTools({
     const context = canvas?.getContext("2d");
     if (canvas && context) context.clearRect(0, 0, canvas.width, canvas.height);
     setSignatureDrawn(false);
+    setSignatureImage(null);
+    setSignaturePosition(null);
   };
 
   const addFiles = (selected: FileList | null) => {
-    if (!selected || ((isWord || isSplit) && working)) return;
+    if (!selected || ((isWord || isSplit || isSign) && working)) return;
     setError("");
     setComplete(false);
     if (isWord) setWordDownload(null);
@@ -322,6 +354,7 @@ export default function PdfTools({
       return;
     }
     if (isSplit) setSplitSelection([]);
+    if (isSign) { setSignaturePosition(null); setPageNumber(1); }
     setFiles((current) => (isMerge || isCompare ? [...current, ...accepted] : [accepted[0]]));
   };
 
@@ -357,6 +390,7 @@ export default function PdfTools({
       (isUnlock && !userPassword.trim()) ||
       (isSign && signatureMode === "type" && !signatureText.trim()) ||
       (isSign && signatureMode === "draw" && !signatureDrawn) ||
+      (isSign && (!signatureImage || !signaturePosition)) ||
       (isRemove && pageNumber < 1)
     )
       return;
@@ -515,22 +549,9 @@ export default function PdfTools({
           url: URL.createObjectURL(blob),
         });
       } else if (isSign) {
-        const canvas = signatureRef.current;
-        const drawnSignature =
-          signatureMode === "draw" && canvas && signatureDrawn
-            ? new Uint8Array(
-                await (
-                  await fetch(canvas.toDataURL("image/png"))
-                ).arrayBuffer(),
-              )
-            : undefined;
-        const blob = await signPdf(
-          files[0],
-          pageNumber,
-          placement,
-          signatureText,
-          drawnSignature,
-        );
+        if (!signatureImage || !signaturePosition) throw new Error("Choose a position for your signature.");
+        const drawnSignature = new Uint8Array(await (await fetch(signatureImage.url)).arrayBuffer());
+        const blob = await signPdf(files[0], pageNumber, signaturePosition, drawnSignature);
         const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
         setPreview({
           blob,
@@ -758,7 +779,7 @@ export default function PdfTools({
                     : "application/pdf,.pdf"}
             capture={isScan ? "environment" : undefined}
             multiple={isMerge || isOrganize || isImageToPdf || isCompare}
-            disabled={(isWord || isSplit) && working}
+            disabled={(isWord || isSplit || isSign) && working}
             hidden
             onChange={(event) => {
               addFiles(event.target.files);
@@ -770,7 +791,7 @@ export default function PdfTools({
           <button
             className="tool-file-picker"
             hidden={isHtmlToPdf || isPdfToQr}
-            disabled={(isWord || isSplit) && working}
+            disabled={(isWord || isSplit || isSign) && working}
             onClick={() => inputRef.current?.click()}
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
@@ -787,7 +808,7 @@ export default function PdfTools({
                   ? "Add more images"
                   : isCompare
                     ? "Choose the second PDF"
-                    : (isWord || isSplit) ? "Change PDF" : "Add more PDFs"
+                    : (isWord || isSplit || isSign) ? "Change PDF" : "Add more PDFs"
                 : isImageToPdf
                   ? "Choose JPG or PNG images"
                   : isWordPdf
@@ -998,13 +1019,14 @@ export default function PdfTools({
                     <button
                       className="icon-button remove-file"
                       aria-label={`Remove ${file.name}`}
-                      disabled={(isWord || isSplit) && working}
+                      disabled={(isWord || isSplit || isSign) && working}
                       onClick={() => {
                         setFiles((current) =>
                           current.filter((_, fileIndex) => fileIndex !== index),
                         );
                         if (isWord) { setWordDownload(null); setComplete(false); setResultMessage(""); }
                         if (isSplit) { setSplitSelection([]); setComplete(false); setResultMessage(""); }
+                        if (isSign) { setSignaturePosition(null); setComplete(false); }
                       }}
                     >
                       <Trash2 size={15} />
@@ -1092,44 +1114,18 @@ export default function PdfTools({
 
           {isSign && files.length > 0 && (
             <div className="sign-options">
-              <div className="sign-control-row">
-                <label>
-                  <span>Page</span>
-                  <input
-                    type="number"
-                    min={1}
-                    value={pageNumber}
-                    onChange={(event) =>
-                      setPageNumber(
-                        Math.max(1, Number(event.target.value) || 1),
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  <span>Placement</span>
-                  <select
-                    value={placement}
-                    onChange={(event) =>
-                      setPlacement(event.target.value as typeof placement)
-                    }
-                  >
-                    <option value="left">Bottom left</option>
-                    <option value="center">Bottom center</option>
-                    <option value="right">Bottom right</option>
-                  </select>
-                </label>
-              </div>
               <div className="signature-mode-switch">
                 <button
                   className={signatureMode === "draw" ? "selected" : ""}
-                  onClick={() => setSignatureMode("draw")}
+                  disabled={working}
+                  onClick={() => { setSignatureDrawn(false); setSignatureMode("draw"); }}
                 >
                   Draw signature
                 </button>
                 <button
                   className={signatureMode === "type" ? "selected" : ""}
-                  onClick={() => setSignatureMode("type")}
+                  disabled={working}
+                  onClick={() => { setSignatureDrawn(false); setSignatureMode("type"); }}
                 >
                   Type signature
                 </button>
@@ -1142,15 +1138,15 @@ export default function PdfTools({
                     width={640}
                     height={180}
                     aria-label="Draw your signature here"
-                    onPointerDown={startDrawing}
-                    onPointerMove={drawSignature}
+                    onPointerDown={working ? undefined : startDrawing}
+                    onPointerMove={working ? undefined : drawSignature}
                     onPointerUp={stopDrawing}
                     onPointerCancel={stopDrawing}
                     onLostPointerCapture={stopDrawing}
                   />
                   <div className="signature-pad-caption">
                     <span>Draw your signature</span>
-                    <button onClick={clearSignature} disabled={!signatureDrawn}>
+                    <button onClick={clearSignature} disabled={working || !signatureDrawn}>
                       Clear
                     </button>
                   </div>
@@ -1160,6 +1156,7 @@ export default function PdfTools({
                   <span>Type your name</span>
                   <input
                     value={signatureText}
+                    disabled={working}
                     onChange={(event) => setSignatureText(event.target.value)}
                     placeholder="Your full name"
                     maxLength={80}
@@ -1171,10 +1168,8 @@ export default function PdfTools({
                   )}
                 </label>
               )}
-              <p className="tool-hint">
-                Your signature is added to a new local copy. The original PDF
-                stays unchanged.
-              </p>
+              <SignPlacementPreview file={files[0]} page={pageNumber} setPage={setPageNumber} signature={signatureImage} position={signaturePosition} onPosition={setSignaturePosition} disabled={working} />
+              <p className="tool-hint">Your original PDF stays unchanged. This adds a visible signature; it is not a verified digital signature.</p>
             </div>
           )}
 
@@ -1233,6 +1228,7 @@ export default function PdfTools({
               (isOrganize && arrangedPages.length === 0) ||
               (isSplit && splitSelection.length === 0) ||
               (isSign && signatureMode === "draw" && !signatureDrawn) ||
+              (isSign && (!signatureImage || !signaturePosition)) ||
               (isEdit && !editText.trim()) ||
               (isProtect && (userPassword.trim().length < 8 || ownerPassword.trim().length < 8)) ||
               (isUnlock && !userPassword.trim()) ||
