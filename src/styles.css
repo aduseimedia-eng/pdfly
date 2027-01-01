@@ -4623,3 +4623,27 @@ input:focus-visible {
 .split-output-options input { accent-color: #7852d8; }
 .split-output-options p { flex-basis: 100%; margin: 0; color: #686579; font-size: 12px; line-height: 1.5; }
 @media (max-width: 600px) { .split-selector-header { flex-direction: column; } .split-page-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); } }
+
+/* Keep file details and feedback readable throughout the tool workspace. */
+.tool-workspace .tool-file-list-heading {
+  color: #5d5868;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: .04em;
+}
+.tool-workspace .tool-file-list-heading span:last-child { font-weight: 600; }
+.tool-workspace .tool-file-row { min-height: 64px; gap: 12px; }
+.tool-workspace .tool-file-number { color: #665684; font-size: 14px; }
+.tool-workspace .tool-file-name { color: #292435; font-size: 16px; line-height: 1.4; }
+.tool-workspace .tool-file-size { color: #5d5868; font-size: 14px; }
+.tool-workspace .tool-file-actions .icon-button { width: 40px; height: 40px; }
+.tool-workspace .tool-message { gap: 8px; font-size: 15px; line-height: 1.5; }
+.tool-workspace .tool-message svg { flex: none; }
+.tool-workspace .tool-success { color: #236c4b; }
+.tool-workspace .tool-error { color: #a32e42; }
+.dark-theme .word-tool-workspace .tool-file-list-heading,
+.dark-theme .word-tool-workspace .tool-file-size { color: #d2c9d9; }
+.dark-theme .word-tool-workspace .tool-file-name { color: #f3edf7; }
+.dark-theme .word-tool-workspace .tool-file-number { color: #d2c1f5; }
+.dark-theme .word-tool-workspace .tool-success { color: #9ee3b4; }
+.dark-theme .word-tool-workspace .tool-error { color: #ffabb8; }
