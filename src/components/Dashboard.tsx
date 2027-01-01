@@ -2,6 +2,8 @@ import {
   ArrowUpRight,
   Clock3,
   Combine,
+  Download,
+  MonitorDown,
   FileImage,
   FileUp,
   FileType2,
@@ -167,11 +169,23 @@ export default function Dashboard({
           <section className="home-landing">
             <div className="home-hero">
               <h1>Every tool you need to<br />work with PDFs</h1>
-              <p>Combine, split, and convert PDFs with ease. 100% free and<br className="desktop-break" /> browser-based.</p>
+              <p>Combine, split, and convert PDFs with ease.<br className="desktop-break" /> Free to use on the web and Windows.</p>
               <button className="button-primary home-open-pdf" onClick={() => inputRef.current?.click()}>
                 <FileUp size={17} /> Open PDF
               </button>
             </div>
+            <section className="home-desktop-download" aria-labelledby="desktop-download-title">
+              <div className="home-desktop-icon"><MonitorDown size={25} aria-hidden="true" /></div>
+              <div className="home-desktop-copy">
+                <span className="home-desktop-eyebrow">PDFLY FOR DESKTOP</span>
+                <h2 id="desktop-download-title">Take PDFly with you on Windows</h2>
+                <p>Keep your PDF tools close at hand with the free desktop app.</p>
+                <span className="home-desktop-detail">Windows 64-bit | 7.6 MB | Unsigned installer; Windows may show a warning.</span>
+              </div>
+              <a className="home-desktop-button" href="https://github.com/aduseimedia-eng/pdfly/releases/download/v1.0.0/PDFly_1.0.0_x64-setup.exe">
+                <Download size={18} aria-hidden="true" /> Download for Windows
+              </a>
+            </section>
             <div className="home-tool-grid">
               {homeTools.map(({ name, description, icon: Icon, color, tool }) => (
                 <button className="home-tool-card" key={name} onClick={() => tool ? setActiveTool(tool) : onNavigate("PDF Tools")}>
