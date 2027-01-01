@@ -93,7 +93,7 @@ const tools: ToolEntry[] = [
   {
     id: "pdf-excel",
     name: "PDF to Excel",
-    description: "Detect text rows and column spacing for an Excel-ready CSV.",
+    description: "Estimate rows and columns and export an Excel workbook.",
     category: "Convert from PDF",
     icon: FileSpreadsheet,
     available: "pdf-excel",

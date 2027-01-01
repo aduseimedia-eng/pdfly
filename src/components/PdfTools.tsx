@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { zipSync } from "fflate";
 import {
   ArrowDown,
   ArrowUp,
@@ -35,7 +36,7 @@ import {
   mergePdfFiles,
   convertPdfToJpg,
   convertPdfToPng,
-  convertPdfToCsv,
+  convertPdfToExcel,
   comparePdfFiles,
   type CompressionLevel,
   addTextToPdf,
@@ -49,6 +50,29 @@ import {
   splitPdfIntoPages,
   watermarkPdf,
 } from "../lib/pdfTools";
+
+async function downloadImages(outputs: Array<{ blob: Blob; filename: string }>, sourceName: string, format: string) {
+  if (outputs.length === 1) { downloadBlob(outputs[0].blob, outputs[0].filename); return; }
+  const files: Record<string, Uint8Array> = {};
+  for (const output of outputs) files[output.filename] = new Uint8Array(await output.blob.arrayBuffer());
+  const archive = zipSync(files, { level: 0 });
+  const name = sourceName.replace(/\.pdf$/i, "") || "document";
+  downloadBlob(new Blob([archive.buffer as ArrayBuffer], { type: "application/zip" }), `${name}-${format}-pages.zip`);
+}
+
+async function printWhenReady(printWindow: Window) {
+  const images = Array.from(printWindow.document.images).map((image) => image.complete ? Promise.resolve() : new Promise<void>((resolve) => {
+    image.addEventListener("load", () => resolve(), { once: true });
+    image.addEventListener("error", () => resolve(), { once: true });
+  }));
+  await Promise.race([
+    Promise.all([...images, printWindow.document.fonts.ready]),
+    new Promise<void>((resolve) => window.setTimeout(resolve, 8000)),
+  ]);
+  if (printWindow.closed) throw new Error("The print preview was closed before it was ready.");
+  printWindow.focus();
+  printWindow.print();
+}
 
 export type PdfTool =
   | "merge"
@@ -117,6 +141,7 @@ export default function PdfTools({
   const [ownerPassword, setOwnerPassword] = useState("");
   const [ocrProgress, setOcrProgress] = useState("");
   const [wordProgress, setWordProgress] = useState("");
+  const [spreadsheetProgress, setSpreadsheetProgress] = useState("");
   const [preserveWordVisuals, setPreserveWordVisuals] = useState(true);
   const [compressionProgress, setCompressionProgress] = useState("");
   const [compressionLevel, setCompressionLevel] = useState<CompressionLevel>("clear");
@@ -371,23 +396,20 @@ export default function PdfTools({
         setPreview({ blob, filename: `${baseName}-${suffix}.pdf`, url: URL.createObjectURL(blob) });
       } else if (isPdfToJpg) {
         const outputs = await convertPdfToJpg(files[0]);
-        outputs.forEach(({ blob, filename }, index) =>
-          window.setTimeout(() => downloadBlob(blob, filename), index * 180),
-        );
+        await downloadImages(outputs, files[0].name, "jpg");
         setComplete(true);
+        setResultMessage(`Exported ${outputs.length} page${outputs.length === 1 ? "" : "s"} as JPG${outputs.length > 1 ? " in a ZIP file" : ""}.`);
       } else if (isPdfToPng) {
         const outputs = await convertPdfToPng(files[0]);
-        outputs.forEach(({ blob, filename }, index) =>
-          window.setTimeout(() => downloadBlob(blob, filename), index * 180),
-        );
+        await downloadImages(outputs, files[0].name, "png");
         setComplete(true);
-        setResultMessage(`Exported ${outputs.length} page${outputs.length === 1 ? "" : "s"} as high-resolution PNG images.`);
+        setResultMessage(`Exported ${outputs.length} page${outputs.length === 1 ? "" : "s"} as PNG${outputs.length > 1 ? " in a ZIP file" : ""}.`);
       } else if (isPdfToPptx) {
         const blob = await convertPdfToPowerPoint(files[0]);
         const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
         downloadBlob(blob, `${baseName}.pptx`);
         setComplete(true);
-        setResultMessage("Slides were exported as page images in a PowerPoint file.");
+        setResultMessage("Slides contain page images. The slide size matches the first page; pages with different shapes are fitted inside it.");
       } else if (isImageToPdf) {
         const blob = await imagesToPdf(files);
         setPreview({ blob, filename: "images.pdf", url: URL.createObjectURL(blob) });
@@ -419,11 +441,12 @@ export default function PdfTools({
         const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
         setPreview({ blob, filename: `${baseName}-edited.pdf`, url: URL.createObjectURL(blob) });
       } else if (isPdfToExcel) {
-        const blob = await convertPdfToCsv(files[0]);
+        const blob = await convertPdfToExcel(files[0], (page, total) => setSpreadsheetProgress(`Reading page ${page} of ${total}...`));
         const baseName = files[0].name.replace(/\.pdf$/i, "") || "document";
-        downloadBlob(blob, `${baseName}.csv`);
+        downloadBlob(blob, `${baseName}.xlsx`);
         setComplete(true);
-        setResultMessage("Exported detected text rows and column spacing as an Excel-ready CSV.");
+        setResultMessage("Exported an Excel workbook with one sheet per PDF page. Review the estimated rows and columns.");
+        setSpreadsheetProgress("");
       } else if (isCompare) {
         const result = await comparePdfFiles(files[0], files[1]);
         setComplete(true);
@@ -445,22 +468,28 @@ export default function PdfTools({
         printWindow.document.open();
         printWindow.document.write(`<!doctype html><html><head><title>PDF document</title><style>body{font:16px/1.6 Arial,sans-serif;max-width:820px;margin:48px auto;padding:0 24px;color:#222}img{max-width:100%} @media print{body{margin:0;max-width:none}}</style></head><body>${safeHtml}</body></html>`);
         printWindow.document.close();
-        window.setTimeout(() => printWindow.print(), 450);
+        await printWhenReady(printWindow);
         setComplete(true);
         setResultMessage("Use the print dialog and choose Save as PDF.");
       } else if (isOfficeToPdf) {
         const printWindow = window.open("", "_blank");
         if (!printWindow) throw new Error("Allow the print preview window to open, then try again.");
-        const html = isWordPdf
-          ? await convertWordToHtml(files[0])
-          : isExcelPdf
-            ? await convertExcelToHtml(files[0])
-            : await convertPowerPointToHtml(files[0]);
-        const officeStyles = `<style>@page{margin:14mm}body{font:14px/1.45 Arial,sans-serif;color:#222;margin:24px}img{max-width:100%}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #cdd2d8;padding:5px 8px;text-align:left}.sheet{break-after:page}.slide{break-after:page;page-break-after:always}</style>`;
+        let html: string;
+        try {
+          html = isWordPdf
+            ? await convertWordToHtml(files[0])
+            : isExcelPdf
+              ? await convertExcelToHtml(files[0])
+              : await convertPowerPointToHtml(files[0]);
+        } catch (error) {
+          printWindow.close();
+          throw error;
+        }
+        const officeStyles = `<style>@page{margin:14mm}body{font:14px/1.45 Arial,sans-serif;color:#222;margin:24px}img{max-width:100%}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #cdd2d8;padding:5px 8px;text-align:left}.sheet table{table-layout:fixed;overflow-wrap:anywhere}.sheet{break-after:page}.sheet:last-child{break-after:auto}.slide{break-after:page;page-break-after:always}</style>`;
         printWindow.document.open();
         printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Office to PDF</title>${officeStyles}</head><body>${html}</body></html>`);
         printWindow.document.close();
-        window.setTimeout(() => printWindow.print(), 600);
+        await printWhenReady(printWindow);
         setComplete(true);
         setResultMessage("Use the print dialog and choose Save as PDF. Layout may vary from the original Office file.");
       } else if (isOrganize) {
@@ -532,6 +561,7 @@ export default function PdfTools({
       setWorking(false);
       setOcrProgress("");
       setWordProgress("");
+      setSpreadsheetProgress("");
     }
   };
 
@@ -668,7 +698,7 @@ export default function PdfTools({
                                       : isEdit
                                         ? "Add a text label to every page and save an edited copy."
                                         : isPdfToExcel
-                                          ? "Detect selectable text rows and column spacing for an Excel-ready CSV."
+                                          ? "Estimate rows and columns from selectable PDF text and export an Excel workbook."
                                           : isCompare
                                             ? "Compare selectable text across two PDF files."
                                             : isHtmlToPdf
@@ -867,8 +897,10 @@ export default function PdfTools({
           )}
           {isWord && working && <p className="tool-message" role="status">{wordProgress}</p>}
           {isPdfToExcel && (
-            <p className="tool-hint">Column detection uses text spacing and works best on selectable tables. Scanned pages need OCR first; complex layouts may need spreadsheet cleanup.</p>
+            <p className="tool-hint">Each PDF page becomes a sheet. Rows and columns are estimates and all values are text; review the workbook. Scanned pages need OCR first.</p>
           )}
+          {isPdfToExcel && working && <p className="tool-message" role="status">{spreadsheetProgress}</p>}
+          {isExcelPdf && <p className="tool-hint">Prints sheet values and merged cells. Formulas use cached results; charts, styles and exact print layouts may not be preserved. Choose Save as PDF in the print dialog.</p>}
           {isOcr && (
             <p className="tool-hint">The first run downloads an English OCR model. Your PDF pages are recognized and rebuilt locally as a searchable copy.</p>
           )}
@@ -1219,7 +1251,7 @@ export default function PdfTools({
                                 : isEdit
                                   ? "Preview edited PDF"
                                   : isPdfToExcel
-                                    ? "Export table CSV"
+                                    ? "Export Excel workbook"
                                     : isCompare
                                       ? "Compare PDFs"
                                       : isPdfToPptx

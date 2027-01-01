@@ -1,7 +1,6 @@
 import type { PDFPage, TransformationMatrix } from "pdf-lib";
 import type { ISectionOptions } from "docx";
 type TesseractWorker = import("tesseract.js").Worker;
-import { strFromU8, unzipSync } from "fflate";
 import { pdfjsAssetOptions } from "./pdfjsOptions";
 
 export async function mergePdfFiles(files: File[]): Promise<Blob> {
@@ -188,12 +187,14 @@ async function convertPdfPagesToImages(
     import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  const pdf = await pdfjs.getDocument({
+  const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     ...pdfjsAssetOptions,
-  }).promise;
+  });
+  const pdf = await loadingTask.promise;
   const baseName = file.name.replace(/\.pdf$/i, "") || "document";
   const outputs: Array<{ blob: Blob; filename: string }> = [];
+  try {
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
     const page = await pdf.getPage(pageNumber);
     const viewport = page.getViewport({ scale });
@@ -216,7 +217,9 @@ async function convertPdfPagesToImages(
     });
     canvas.width = 0;
     canvas.height = 0;
+    page.cleanup();
   }
+  } finally { await loadingTask.destroy(); }
   return outputs;
 }
 
@@ -347,51 +350,7 @@ export async function convertWordToHtml(file: File): Promise<string> {
   return parsed.body.innerHTML;
 }
 
-const escapeHtml = (value: string) =>
-  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;");
-
-export async function convertExcelToHtml(file: File): Promise<string> {
-  const archive = unzipSync(new Uint8Array(await file.arrayBuffer()));
-  const readXml = (path: string) => {
-    const bytes = archive[path];
-    return bytes ? new DOMParser().parseFromString(strFromU8(bytes), "application/xml") : null;
-  };
-  const workbook = readXml("xl/workbook.xml");
-  const relationships = readXml("xl/_rels/workbook.xml.rels");
-  if (!workbook || !relationships) throw new Error("This workbook does not contain readable sheets.");
-  const relTargets = new Map<string, string>();
-  relationships.querySelectorAll("Relationship").forEach((item) => {
-    relTargets.set(item.getAttribute("Id") ?? "", item.getAttribute("Target") ?? "");
-  });
-  const shared = readXml("xl/sharedStrings.xml");
-  const strings = shared
-    ? Array.from(shared.querySelectorAll("si")).map((item) =>
-        Array.from(item.querySelectorAll("t")).map((part) => part.textContent ?? "").join(""),
-      )
-    : [];
-  const sheets = Array.from(workbook.querySelectorAll("sheet"));
-  const content = sheets.map((sheet) => {
-    const id = sheet.getAttribute("r:id") ?? sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") ?? "";
-    const target = relTargets.get(id);
-    if (!target) return "";
-    const path = target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
-    const sheetXml = readXml(path);
-    if (!sheetXml) return "";
-    const rows = Array.from(sheetXml.querySelectorAll("sheetData > row")).map((row) => {
-      const cells = Array.from(row.querySelectorAll("c")).map((cell) => {
-        const type = cell.getAttribute("t");
-        const raw = cell.querySelector("v")?.textContent ?? "";
-        const value = type === "s" ? strings[Number(raw)] ?? "" : type === "inlineStr"
-          ? Array.from(cell.querySelectorAll("t")).map((part) => part.textContent ?? "").join("")
-          : raw;
-        return `<td>${escapeHtml(value)}</td>`;
-      });
-      return `<tr>${cells.join("")}</tr>`;
-    });
-    return `<section class="sheet"><h2>${escapeHtml(sheet.getAttribute("name") ?? "Sheet")}</h2><table>${rows.join("")}</table></section>`;
-  });
-  return content.join("");
-}
+export { convertExcelToHtml } from "./excelHtml";
 
 export async function convertPowerPointToHtml(file: File): Promise<string> {
   const { renderToHtmlString } = await import("@meshesha/pptxjs");
@@ -473,7 +432,14 @@ export async function convertPdfToPowerPoint(file: File): Promise<Blob> {
     convertPdfToJpg(file, 0.92, 1.8),
   ]);
   const deck = new PptxGenJS();
-  deck.layout = "LAYOUT_WIDE";
+  if (!pages.length) throw new Error("The PDF has no pages to export.");
+  const firstPage = await createImageBitmap(pages[0].blob);
+  const longest = Math.max(firstPage.width, firstPage.height);
+  const slideWidth = (firstPage.width / longest) * 10;
+  const slideHeight = (firstPage.height / longest) * 10;
+  firstPage.close();
+  deck.defineLayout({ name: "PDFLY_PAGE", width: slideWidth, height: slideHeight });
+  deck.layout = "PDFLY_PAGE";
   deck.author = "PDFly";
   deck.subject = `Slides created from ${file.name}`;
   for (const page of pages) {
@@ -484,13 +450,11 @@ export async function convertPdfToPowerPoint(file: File): Promise<Blob> {
       reader.readAsDataURL(page.blob);
     });
     const bitmap = await createImageBitmap(page.blob);
-    const slideWidth = 13.333;
-    const slideHeight = 7.5;
     const scale = Math.min(slideWidth / bitmap.width, slideHeight / bitmap.height);
     const width = bitmap.width * scale;
     const height = bitmap.height * scale;
     const slide = deck.addSlide();
-    slide.background = { color: "F2F3F5" };
+    slide.background = { color: "FFFFFF" };
     slide.addImage({
       data,
       x: (slideWidth - width) / 2,
@@ -569,76 +533,36 @@ export async function addTextToPdf(file: File, text: string): Promise<Blob> {
   return toPdfBlob(await pdf.save());
 }
 
-export async function convertPdfToCsv(file: File): Promise<Blob> {
-  const [pdfjs, worker] = await Promise.all([
+export async function convertPdfToExcel(file: File, onProgress?: (page: number, total: number) => void): Promise<Blob> {
+  const [pdfjs, worker, spreadsheet] = await Promise.all([
     import("pdfjs-dist/legacy/build/pdf.mjs"),
     import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+    import("./spreadsheet"),
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  const pdf = await pdfjs.getDocument({
-    data: new Uint8Array(await file.arrayBuffer()),
-    ...pdfjsAssetOptions,
-  }).promise;
-  const pageRows: Array<{ page: number; cells: string[] }> = [];
-
-  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-    const page = await pdf.getPage(pageNumber);
-    const content = await page.getTextContent();
-    const items = content.items
-      .filter((item): item is typeof item & { str: string; transform: number[]; width: number } =>
-        "str" in item && "transform" in item && typeof item.str === "string" && item.str.trim().length > 0,
-      )
-      .map((item) => ({
-        text: item.str.trim(),
-        x: item.transform[4],
-        y: item.transform[5],
-        width: item.width,
-        fontSize: Math.max(6, Math.hypot(item.transform[0], item.transform[1])),
-      }))
-      .sort((left, right) => right.y - left.y || left.x - right.x);
-
-    const rows: Array<{ y: number; fontSize: number; items: typeof items }> = [];
-    for (const item of items) {
-      let row = rows.find((candidate) =>
-        Math.abs(candidate.y - item.y) <= Math.max(2.5, Math.min(candidate.fontSize, item.fontSize) * 0.45),
-      );
-      if (!row) {
-        row = { y: item.y, fontSize: item.fontSize, items: [] };
-        rows.push(row);
-      }
-      row.items.push(item);
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), ...pdfjsAssetOptions });
+  try {
+    const pdf = await task.promise;
+    const pages: { rows: string[][] }[] = [];
+    for (let number = 1; number <= pdf.numPages; number++) {
+      onProgress?.(number, pdf.numPages);
+      const page = await pdf.getPage(number);
+      const viewport = page.getViewport({ scale: 1 });
+      const content = await page.getTextContent();
+      const items = content.items.filter((item) => "str" in item && item.str.trim()).map((item) => {
+        if (!("str" in item)) throw new Error("Invalid PDF text item");
+        const transform = pdfjs.Util.transform(viewport.transform, item.transform);
+        return { text: item.str, x: transform[4], y: transform[5], width: item.width * viewport.scale * viewport.userUnit, fontSize: Math.max(1, Math.hypot(transform[2], transform[3])) };
+      });
+      pages.push({ rows: spreadsheet.extractPageRows(items) });
+      page.cleanup();
     }
-
-    for (const row of rows) {
-      const ordered = row.items.sort((left, right) => left.x - right.x);
-      const cells: string[] = [];
-      let current = "";
-      let previousEnd = 0;
-      for (const item of ordered) {
-        const gap = item.x - previousEnd;
-        if (current && gap > Math.max(14, item.fontSize * 1.5)) {
-          cells.push(current.trim());
-          current = item.text;
-        } else {
-          current = current ? `${current} ${item.text}` : item.text;
-        }
-        previousEnd = item.x + item.width;
-      }
-      if (current.trim()) cells.push(current.trim());
-      pageRows.push({ page: pageNumber, cells });
-    }
+    if (!pages.some((page) => page.rows.length)) throw new Error("No selectable text was found. Run OCR on this PDF before exporting it to Excel.");
+    const bytes = spreadsheet.createWorkbook(pages);
+    return new Blob([bytes.buffer as ArrayBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  } finally {
+    await task.destroy();
   }
-
-  const columnCount = Math.max(1, ...pageRows.map((row) => row.cells.length));
-  const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
-  const header = ["Page", "Row", ...Array.from({ length: columnCount }, (_, index) => `Column ${index + 1}`)];
-  const rows = pageRows.map((row, index) => [
-    String(row.page),
-    String(index + 1),
-    ...Array.from({ length: columnCount }, (_, column) => row.cells[column] ?? ""),
-  ]);
-  const csv = [header, ...rows].map((row) => row.map(escape).join(",")).join("\r\n");
-  return new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
 }
 
 export async function comparePdfFiles(
