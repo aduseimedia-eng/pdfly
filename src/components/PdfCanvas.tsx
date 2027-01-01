@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { TextMatch } from "../lib/textSearch";
 
 type Props = {
   pdf: PDFDocumentProxy;
@@ -7,6 +8,8 @@ type Props = {
   zoom?: number;
   rotation?: number;
   thumbnail?: boolean;
+  matches?: TextMatch[];
+  activeMatch?: TextMatch;
 };
 
 export default function PdfCanvas({
@@ -15,9 +18,12 @@ export default function PdfCanvas({
   zoom = 100,
   rotation = 0,
   thumbnail = false,
+  matches = [],
+  activeMatch,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const textLayerRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0, scale: 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -67,7 +73,7 @@ export default function PdfCanvas({
           canvas.height = Math.ceil(displayHeight * pixelRatio);
           canvas.style.width = `${displayWidth}px`;
           canvas.style.height = `${displayHeight}px`;
-          setSize({ width: displayWidth, height: displayHeight });
+          setSize((previous) => previous.width === displayWidth && previous.height === displayHeight && previous.scale === displayScale ? previous : { width: displayWidth, height: displayHeight, scale: displayScale });
 
           renderTask = page.render({
             canvas,
@@ -120,6 +126,61 @@ export default function PdfCanvas({
     };
   }, [pdf, pageNumber, rotation, thumbnail, zoom]);
 
+  useEffect(() => {
+    const container = textLayerRef.current;
+    if (thumbnail || !container || !size.scale) return;
+    let cancelled = false;
+    let layer: { cancel: () => void } | undefined;
+    container.replaceChildren();
+    const renderText = async () => {
+      try {
+        const [page, pdfjs] = await Promise.all([pdf.getPage(pageNumber), import("pdfjs-dist/legacy/build/pdf.mjs")]);
+        const content = await page.getTextContent();
+        if (cancelled) return;
+        const viewport = page.getViewport({ scale: size.scale, rotation: (((page.rotate + rotation) % 360) + 360) % 360 });
+        container.style.setProperty("--total-scale-factor", String(viewport.scale * viewport.userUnit));
+        const textLayer = new pdfjs.TextLayer({ textContentSource: content, container, viewport });
+        layer = textLayer;
+        await textLayer.render();
+        if (cancelled) return;
+        let offset = 0;
+        let index = 0;
+        let matchCursor = 0;
+        for (const item of content.items) {
+          if (!("str" in item)) continue;
+          const span = textLayer.textDivs[index++];
+          const start = offset;
+          const end = start + item.str.length;
+          while (matchCursor < matches.length && matches[matchCursor].end <= start) matchCursor++;
+          const relevant: TextMatch[] = [];
+          for (let i = matchCursor; i < matches.length && matches[i].start < end; i++) relevant.push(matches[i]);
+          if (span && relevant.length) {
+            const fragment = document.createDocumentFragment();
+            let cursor = 0;
+            for (const match of relevant) {
+              const from = Math.max(0, match.start - start);
+              const to = Math.min(item.str.length, match.end - start);
+              fragment.append(document.createTextNode(item.str.slice(cursor, from)));
+              const mark = document.createElement("mark");
+              mark.className = match === activeMatch ? "search-highlight selected" : "search-highlight";
+              mark.textContent = item.str.slice(from, to);
+              fragment.append(mark);
+              cursor = to;
+            }
+            fragment.append(document.createTextNode(item.str.slice(cursor)));
+            span.replaceChildren(fragment);
+          }
+          offset = end + (item.hasEOL ? 1 : 0);
+        }
+        container.querySelector(".search-highlight.selected")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      } catch (error) {
+        if (!cancelled) console.error("Unable to render selectable PDF text", error);
+      }
+    };
+    void renderText();
+    return () => { cancelled = true; layer?.cancel(); container.replaceChildren(); };
+  }, [pdf, pageNumber, rotation, size.scale, thumbnail, matches, activeMatch]);
+
   return (
     <div
       className={`rendered-pdf-page ${
@@ -131,6 +192,7 @@ export default function PdfCanvas({
       }}
     >
       <canvas ref={canvasRef} aria-label={`PDF page ${pageNumber}`} />
+      {!thumbnail && <div ref={textLayerRef} className="pdf-text-layer" />}
     </div>
   );
 }

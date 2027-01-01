@@ -61,7 +61,7 @@ const tools: ToolEntry[] = [
   {
     id: "split",
     name: "Split PDF",
-    description: "Separate selected pages into independent PDF files.",
+    description: "Save every page as a separate PDF file.",
     category: "Organize PDF",
     icon: Grid2X2,
     available: "split",
@@ -69,7 +69,7 @@ const tools: ToolEntry[] = [
   {
     id: "compress",
     name: "Compress PDF",
-    description: "Losslessly optimize PDF streams while preserving page content.",
+    description: "Reduce file size using an adjustable page image quality.",
     category: "Organize PDF",
     icon: FileText,
     available: "compress",
@@ -133,7 +133,7 @@ const tools: ToolEntry[] = [
   {
     id: "pdf-jpg",
     name: "PDF to JPG",
-    description: "Convert PDF pages to images or extract embedded images.",
+    description: "Convert PDF pages to JPG images.",
     category: "Convert from PDF",
     icon: FileImage,
     available: "pdf-jpg",
@@ -173,7 +173,7 @@ const tools: ToolEntry[] = [
   {
     id: "watermark",
     name: "Watermark",
-    description: "Stamp text or an image over PDF pages.",
+    description: "Stamp text over PDF pages.",
     category: "Edit PDF",
     icon: Stamp,
     available: "watermark",
@@ -181,7 +181,7 @@ const tools: ToolEntry[] = [
   {
     id: "rotate",
     name: "Rotate PDF",
-    description: "Rotate pages in one or more PDF files.",
+    description: "Rotate every page in a PDF file.",
     category: "Organize PDF",
     icon: RotateCw,
     available: "rotate",
@@ -237,7 +237,7 @@ const tools: ToolEntry[] = [
   {
     id: "page-numbers",
     name: "Page numbers",
-    description: "Add page numbers with adjustable placement and style.",
+    description: "Add page numbers to a PDF.",
     category: "Edit PDF",
     icon: Table2,
     available: "page-numbers",

@@ -1,6 +1,5 @@
 import {
   ArrowUpRight,
-  ChevronDown,
   Clock3,
   Combine,
   FileImage,
@@ -11,7 +10,6 @@ import {
   House,
   List,
   Search,
-  SlidersHorizontal,
   RotateCw,
   QrCode,
   ShieldCheck,
@@ -31,6 +29,7 @@ type Props = {
   onOpen: (doc: PdfDocument) => void;
   docs: PdfDocument[];
   onStar: (id: string) => void;
+  onRemove: (id: string) => void;
   onUpload: (file: File) => void;
   onOpenSidebar: () => void;
 };
@@ -41,6 +40,7 @@ export default function Dashboard({
   onOpen,
   docs,
   onStar,
+  onRemove,
   onUpload,
   onOpenSidebar,
 }: Props) {
@@ -54,7 +54,7 @@ export default function Dashboard({
     { name: "JPG to PDF", description: "Create a PDF from your images", icon: FileImage, color: "green", tool: "jpg-pdf" },
     { name: "PDF to Word", description: "Keep page visuals and edit extracted text", icon: FileType2, color: "amber", tool: "word" },
     { name: "Organize PDF", description: "Reorder or remove pages", icon: Grid2X2, color: "purple", tool: "organize" },
-    { name: "Add watermark", description: "Stamp text or an image on pages", icon: Stamp, color: "pink", tool: "watermark" },
+    { name: "Add watermark", description: "Stamp text on pages", icon: Stamp, color: "pink", tool: "watermark" },
     { name: "Rotate PDF", description: "Rotate pages to the right direction", icon: RotateCw, color: "rose", tool: "rotate" },
     { name: "Protect PDF", description: "Keep a PDF private with a password", icon: ShieldCheck, color: "slate", tool: "protect" },
   ];
@@ -283,11 +283,6 @@ export default function Dashboard({
               </h2>
             </div>
             <div className="section-controls">
-              <button className="control-button">
-                <SlidersHorizontal size={15} />
-                <span>Filter</span>
-                <ChevronDown size={13} />
-              </button>
               <span className="control-divider" />
               <button
                 className={`view-button ${!list ? "selected" : ""}`}
@@ -313,6 +308,7 @@ export default function Dashboard({
                   document={doc}
                   onOpen={() => onOpen(doc)}
                   onStar={() => onStar(doc.id)}
+                  onRemove={() => onRemove(doc.id)}
                 />
               ))}
             </div>
@@ -320,7 +316,7 @@ export default function Dashboard({
             <div className="empty-state">
               <Search size={21} />
               <strong>No documents found</strong>
-              <span>Try another search or open a PDF to begin.</span>
+              <span>Open a PDF to add a local copy to this library.</span>
             </div>
           )}
         </section>

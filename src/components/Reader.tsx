@@ -6,34 +6,22 @@ import {
   Download,
   Expand,
   Files,
-  Highlighter,
   Minus,
-  MousePointer2,
-  PenLine,
   Printer,
   RotateCw,
   Search,
   Trash2,
-  Type,
-  Underline,
   X,
   ZoomIn,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { AnnotationTool, PdfDocument } from "../types";
+import type { PdfDocument } from "../types";
 import { pdfjsAssetOptions } from "../lib/pdfjsOptions";
+import { findTextMatches, pageText, type TextMatch } from "../lib/textSearch";
 import PdfCanvas from "./PdfCanvas";
 import PdfTools, { type PdfTool } from "./PdfTools";
 import TopToolsMenu from "./TopToolsMenu";
-
-const tools: { name: AnnotationTool; icon: typeof MousePointer2 }[] = [
-  { name: "Select", icon: MousePointer2 },
-  { name: "Highlight", icon: Highlighter },
-  { name: "Underline", icon: Underline },
-  { name: "Draw", icon: PenLine },
-  { name: "Text note", icon: Type },
-];
 
 function createPreviewPdf() {
   const stream = "BT /F1 18 Tf 52 760 Td (PDFly local preview) Tj ET";
@@ -63,18 +51,23 @@ export default function Reader({
   document: fileDoc,
   onBack,
   onTools,
+  onDocumentUpdate,
 }: {
   document: PdfDocument;
   onBack: () => void;
   onTools: () => void;
+  onDocumentUpdate: (changes: Partial<PdfDocument>) => void;
 }) {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(fileDoc.lastPage ?? 1);
   const [zoom, setZoom] = useState(100);
-  const [tool, setTool] = useState<AnnotationTool>("Select");
   const [rotation, setRotation] = useState(0);
   const [showThumbs, setShowThumbs] = useState(true);
   const [search, setSearch] = useState(false);
   const [term, setTerm] = useState("");
+  const [matches, setMatches] = useState<TextMatch[]>([]);
+  const [matchIndex, setMatchIndex] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const [readerMenu, setReaderMenu] = useState(false);
   const [activeTool, setActiveTool] = useState<PdfTool | null>(null);
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
@@ -83,6 +76,16 @@ export default function Reader({
     "loading" | "ready" | "error"
   >(fileDoc.file ? "loading" : "ready");
   const [pdfLoadError, setPdfLoadError] = useState("");
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        setSearch(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   useEffect(() => {
     let cancelled = false;
     let loadingTask:
@@ -93,7 +96,7 @@ export default function Reader({
       | undefined;
     setPdfDocument(null);
     setPageCount(fileDoc.pages);
-    setPage(1);
+    setPage(fileDoc.lastPage ?? 1);
     setPdfLoadError("");
 
     if (!fileDoc.file) {
@@ -121,6 +124,8 @@ export default function Reader({
         }
         setPdfDocument(loadedPdf);
         setPageCount(loadedPdf.numPages);
+        setPage(Math.min(fileDoc.lastPage ?? 1, loadedPdf.numPages));
+        if (fileDoc.pages !== loadedPdf.numPages) onDocumentUpdate({ pages: loadedPdf.numPages });
         setPdfLoadState("ready");
       } catch (error) {
         if (cancelled) return;
@@ -138,9 +143,39 @@ export default function Reader({
       cancelled = true;
       if (loadingTask) void loadingTask.destroy();
     };
-  }, [fileDoc.file, fileDoc.id, fileDoc.pages]);
+  }, [fileDoc.file, fileDoc.id]);
+  useEffect(() => {
+    let cancelled = false;
+    const query = term.trim();
+    setMatches([]);
+    setMatchIndex(0);
+    setSearchError("");
+    if (!pdfDocument || !query) { setSearching(false); return; }
+    setSearching(true);
+    const timer = window.setTimeout(async () => {
+      const found: TextMatch[] = [];
+      try {
+        for (let n = 1; n <= pdfDocument.numPages; n++) {
+          const content = await (await pdfDocument.getPage(n)).getTextContent();
+          if (cancelled) return;
+          found.push(...findTextMatches(pageText(content), query, n));
+        }
+        if (!cancelled) { setMatches(found); if (found.length) setPage(found[0].page); }
+      } catch (error) { if (!cancelled) { console.error("Unable to search PDF", error); setSearchError("Search failed"); } }
+      finally { if (!cancelled) setSearching(false); }
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [pdfDocument, term]);
+  const pageMatches = useMemo(() => matches.filter((match) => match.page === page), [matches, page]);
   const changePage = (value: number) =>
     setPage(Math.max(1, Math.min(pageCount, value)));
+  const closeReader = () => { onDocumentUpdate({ lastPage: page }); onBack(); };
+  const moveMatch = (direction: number) => {
+    if (!matches.length) return;
+    const next = (matchIndex + direction + matches.length) % matches.length;
+    setMatchIndex(next);
+    setPage(matches[next].page);
+  };
   return (
     <main className="reader-screen">
       <header className="reader-topbar">
@@ -148,7 +183,7 @@ export default function Reader({
           <button
             className="icon-button back-button"
             aria-label="Back to dashboard"
-            onClick={onBack}
+            onClick={closeReader}
           >
             <ArrowLeft size={18} />
           </button>
@@ -170,7 +205,7 @@ export default function Reader({
           </button>
           {readerMenu && (
             <div className="reader-dropdown">
-              <button onClick={onBack}>Close document</button>
+              <button onClick={closeReader}>Close document</button>
               <button onClick={() => window.print()}>Print document</button>
             </div>
           )}
@@ -179,11 +214,8 @@ export default function Reader({
           <TopToolsMenu
             reader
             onOpenTool={setActiveTool}
-            onBrowseAll={onTools}
+          onBrowseAll={() => { onDocumentUpdate({ lastPage: page }); onTools(); }}
           />
-          <span className="saved-status">
-            <i /> Saved
-          </span>
           <span className="top-separator" />
           <button
             className="icon-button"
@@ -318,8 +350,14 @@ export default function Reader({
             placeholder="Find in document..."
             value={term}
             onChange={(e) => setTerm(e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") { event.preventDefault(); moveMatch(event.shiftKey ? -1 : 1); }
+              if (event.key === "Escape") { setSearch(false); setTerm(""); }
+            }}
           />
-          <span>{term ? "1 of 3" : ""}</span>
+          <span role="status">{!term.trim() ? "" : searching ? "Searching…" : searchError || (matches.length ? `${matchIndex + 1} of ${matches.length} matches` : "No matches")}</span>
+          <button onClick={() => moveMatch(-1)} disabled={!matches.length} aria-label="Previous matching page"><ChevronLeft size={16} /></button>
+          <button onClick={() => moveMatch(1)} disabled={!matches.length} aria-label="Next matching page"><ChevronRight size={16} /></button>
           <button
             onClick={() => {
               setSearch(false);
@@ -338,7 +376,7 @@ export default function Reader({
               PAGES <span>{pageCount}</span>
             </div>
             {Array.from(
-              { length: Math.min(pageCount, 8) },
+              { length: pageCount },
               (_, index) => index + 1,
             ).map((n) => (
               <button
@@ -347,12 +385,7 @@ export default function Reader({
                 onClick={() => changePage(n)}
               >
                 {pdfDocument ? (
-                  <PdfCanvas
-                    key={`${fileDoc.id}-thumb-${n}`}
-                    pdf={pdfDocument}
-                    pageNumber={n}
-                    thumbnail
-                  />
+                  <LazyThumbnail pdf={pdfDocument} pageNumber={n} />
                 ) : (
                   <div className="thumbnail-paper">
                     <span className="thumb-kicker">
@@ -366,7 +399,6 @@ export default function Reader({
                 <span>{n}</span>
               </button>
             ))}
-            <button className="more-pages">•••</button>
           </aside>
         )}
         <section className="canvas-area">
@@ -374,7 +406,7 @@ export default function Reader({
             <div className="canvas-location">
               <span className="purple-dot" /> Viewing page {page} <span>·</span>{" "}
               <span>
-                {tool === "Select" ? "Read mode" : `${tool} tool active`}
+                Read mode
               </span>
             </div>
             <button
@@ -393,6 +425,8 @@ export default function Reader({
                   pageNumber={page}
                   zoom={zoom}
                   rotation={rotation}
+                  matches={pageMatches}
+                  activeMatch={matches[matchIndex]?.page === page ? matches[matchIndex] : undefined}
                 />
               ) : (
                 <div className="pdf-load-placeholder" role="status">
@@ -527,18 +561,6 @@ export default function Reader({
         </section>
         <aside className="reader-tool-rail" aria-label="Document tools">
           <div className="reader-tool-rail-heading">TOOLS</div>
-          {tools.map(({ name, icon: Icon }) => (
-            <button
-              key={name}
-              className={`reader-rail-tool ${tool === name ? "chosen" : ""}`}
-              aria-label={name}
-              title={name}
-              onClick={() => setTool(name)}
-            >
-              <Icon size={18} />
-              <span>{name}</span>
-            </button>
-          ))}
           <span className="reader-rail-divider" />
           <button className="reader-rail-tool" onClick={() => setSearch(true)}>
             <Search size={18} /><span>Find</span>
@@ -546,7 +568,7 @@ export default function Reader({
           <button className="reader-rail-tool" onClick={() => setRotation((v) => v + 90)}>
             <RotateCw size={18} /><span>Rotate</span>
           </button>
-          <button className="reader-rail-tool" onClick={onTools}>
+          <button className="reader-rail-tool" onClick={() => { onDocumentUpdate({ lastPage: page }); onTools(); }}>
             <Files size={18} /><span>All tools</span>
           </button>
         </aside>
@@ -561,4 +583,16 @@ export default function Reader({
       )}
     </main>
   );
+}
+
+function LazyThumbnail({ pdf, pageNumber }: { pdf: PDFDocumentProxy; pageNumber: number }) {
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { root: element.closest(".thumbnail-rail"), rootMargin: "200px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return <div ref={setElement} style={{ minHeight: 112, minWidth: 82 }}>{visible && <PdfCanvas pdf={pdf} pageNumber={pageNumber} thumbnail />}</div>;
 }

@@ -1,14 +1,16 @@
-import { FileText, MoreHorizontal, Star } from "lucide-react";
+import { FileText, Star, Trash2 } from "lucide-react";
 import type { PdfDocument } from "../types";
 
 export default function DocumentCard({
   document,
   onOpen,
   onStar,
+  onRemove,
 }: {
   document: PdfDocument;
   onOpen: () => void;
   onStar: () => void;
+  onRemove: () => void;
 }) {
   return (
     <article className="document-card">
@@ -18,26 +20,10 @@ export default function DocumentCard({
         aria-label={`Open ${document.name}`}
       >
         <div className={`mini-page mini-${document.color}`}>
-          <span className="mini-brand">
-            {document.kind === "report"
-              ? "A"
-              : document.kind === "guide"
-                ? "D"
-                : document.kind === "notes"
-                  ? "R"
-                  : "Q"}
-          </span>
-          <span className="mini-title">
-            {document.kind === "report"
-              ? "Annual\nReport"
-              : document.kind === "guide"
-                ? "Design\nSystems"
-                : document.kind === "notes"
-                  ? "Research\nFindings"
-                  : "Strategy\nProposal"}
-          </span>
+          <span className="mini-brand">PDF</span>
+          <span className="mini-title">{document.name}</span>
           <span className="mini-lines" />
-          <span className="mini-footer">PDFLY · {document.pages} PAGES</span>
+          <span className="mini-footer">PDFLY · {document.pages ? `${document.pages} PAGES` : "PDF DOCUMENT"}</span>
         </div>
         <span className="pdf-tag">
           <FileText size={12} /> PDF
@@ -49,7 +35,7 @@ export default function DocumentCard({
         </button>
         <div className="card-meta">
           <span>{document.size}</span>
-          <i /> <span>{document.opened}</span>
+          <i /> <span>{document.lastOpened ? new Date(document.lastOpened).toLocaleDateString() : document.opened}</span>
         </div>
         <div className="card-actions">
           <button
@@ -61,8 +47,8 @@ export default function DocumentCard({
           >
             <Star size={16} fill={document.starred ? "currentColor" : "none"} />
           </button>
-          <button className="icon-button" aria-label="More options">
-            <MoreHorizontal size={18} />
+          <button className="icon-button" aria-label={`Remove ${document.name} from library`} title="Remove from library" onClick={onRemove}>
+            <Trash2 size={16} />
           </button>
         </div>
       </div>

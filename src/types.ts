@@ -8,6 +8,8 @@ export type PdfDocument = {
   color: string;
   starred: boolean;
   file?: File;
+  lastOpened?: number;
+  lastPage?: number;
 };
 
 export type NavigationItem =
