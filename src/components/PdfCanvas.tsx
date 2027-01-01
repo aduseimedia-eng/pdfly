@@ -8,6 +8,7 @@ type Props = {
   zoom?: number;
   rotation?: number;
   thumbnail?: boolean;
+  fitMode?: "width" | "page";
   matches?: TextMatch[];
   activeMatch?: TextMatch;
 };
@@ -18,6 +19,7 @@ export default function PdfCanvas({
   zoom = 100,
   rotation = 0,
   thumbnail = false,
+  fitMode = "width",
   matches = [],
   activeMatch,
 }: Props) {
@@ -59,7 +61,9 @@ export default function PdfCanvas({
               240,
               (stage?.clientWidth ?? 720) - 64,
             );
-            displayScale = (Math.min(840, availableWidth) / viewport.width) * (zoom / 100);
+            const widthScale = Math.min(840, availableWidth) / viewport.width;
+            const heightScale = Math.max(120, (stage?.clientHeight ?? viewport.height) - 48) / viewport.height;
+            displayScale = (fitMode === "page" ? Math.min(widthScale, heightScale) : widthScale) * (zoom / 100);
           }
 
           const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
@@ -124,7 +128,7 @@ export default function PdfCanvas({
       renderTask?.cancel();
       resizeObserver?.disconnect();
     };
-  }, [pdf, pageNumber, rotation, thumbnail, zoom]);
+  }, [pdf, pageNumber, rotation, thumbnail, zoom, fitMode]);
 
   useEffect(() => {
     const container = textLayerRef.current;

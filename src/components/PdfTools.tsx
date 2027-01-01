@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Check,
   Combine,
+  Download,
   FileType2,
   FileUp,
   Files,
@@ -50,6 +51,7 @@ import {
   splitPdfIntoPages,
   watermarkPdf,
 } from "../lib/pdfTools";
+import WordPdfPreview from "./WordPdfPreview";
 
 async function downloadImages(outputs: Array<{ blob: Blob; filename: string }>, sourceName: string, format: string) {
   if (outputs.length === 1) { downloadBlob(outputs[0].blob, outputs[0].filename); return; }
@@ -145,6 +147,7 @@ export default function PdfTools({
   const [ocrPresentationPages, setOcrPresentationPages] = useState(false);
   const [spreadsheetProgress, setSpreadsheetProgress] = useState("");
   const [preserveWordVisuals, setPreserveWordVisuals] = useState(false);
+  const [wordDownload, setWordDownload] = useState<{ blob: Blob; filename: string } | null>(null);
   const [compressionProgress, setCompressionProgress] = useState("");
   const [compressionLevel, setCompressionLevel] = useState<CompressionLevel>("clear");
   const [qrUrl, setQrUrl] = useState("");
@@ -288,9 +291,10 @@ export default function PdfTools({
   };
 
   const addFiles = (selected: FileList | null) => {
-    if (!selected) return;
+    if (!selected || (isWord && working)) return;
     setError("");
     setComplete(false);
+    if (isWord) setWordDownload(null);
     const accepted = Array.from(selected).filter((file) => {
       if (isImageToPdf) {
         return file.type === "image/jpeg" || file.type === "image/png" || /\.(jpe?g|png)$/i.test(file.name);
@@ -353,6 +357,7 @@ export default function PdfTools({
     setError("");
     setComplete(false);
     setResultMessage("");
+    if (isWord) setWordDownload(null);
     try {
       if (isPdfToQr) {
         const parsed = new URL(qrUrl.trim());
@@ -551,6 +556,7 @@ export default function PdfTools({
           );
         }, preserveWordVisuals);
         const filename = files[0].name.replace(/\.pdf$/i, "") || "document";
+        setWordDownload({ blob: result.blob, filename: `${filename}.docx` });
         downloadBlob(result.blob, `${filename}.docx`);
         setComplete(true);
         const wordSummary = preserveWordVisuals
@@ -576,7 +582,7 @@ export default function PdfTools({
   return (
     <div className="tool-workspace-shell">
       <main
-        className="tool-workspace"
+        className={`tool-workspace ${isWord ? "word-tool-workspace" : ""}`}
         aria-modal="true"
         role="dialog"
         aria-labelledby="tool-title"
@@ -734,7 +740,7 @@ export default function PdfTools({
           </button>
         </header>
 
-        <div className="tool-modal-body">
+        <div className={`tool-modal-body ${isWord && files.length ? "word-conversion-layout" : ""}`}>
           <input
             ref={inputRef}
             type="file"
@@ -749,15 +755,19 @@ export default function PdfTools({
                     : "application/pdf,.pdf"}
             capture={isScan ? "environment" : undefined}
             multiple={isMerge || isOrganize || isImageToPdf || isCompare}
+            disabled={isWord && working}
             hidden
             onChange={(event) => {
               addFiles(event.target.files);
               event.target.value = "";
             }}
           />
+          {isWord && files[0] && <WordPdfPreview file={files[0]} />}
+          <div className="tool-configuration">
           <button
             className="tool-file-picker"
             hidden={isHtmlToPdf || isPdfToQr}
+            disabled={isWord && working}
             onClick={() => inputRef.current?.click()}
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
@@ -774,7 +784,7 @@ export default function PdfTools({
                   ? "Add more images"
                   : isCompare
                     ? "Choose the second PDF"
-                    : "Add more PDFs"
+                    : isWord ? "Change PDF" : "Add more PDFs"
                 : isImageToPdf
                   ? "Choose JPG or PNG images"
                   : isWordPdf
@@ -894,7 +904,12 @@ export default function PdfTools({
                 <input
                   type="checkbox"
                   checked={preserveWordVisuals}
-                  onChange={(event) => setPreserveWordVisuals(event.target.checked)}
+                  disabled={working}
+                  onChange={(event) => {
+                    setPreserveWordVisuals(event.target.checked);
+                    setWordDownload(null);
+                    setComplete(false);
+                  }}
                 />
                 <span>Also include visual copies of the original pages</span>
               </label>
@@ -970,11 +985,13 @@ export default function PdfTools({
                     <button
                       className="icon-button remove-file"
                       aria-label={`Remove ${file.name}`}
-                      onClick={() =>
+                      disabled={isWord && working}
+                      onClick={() => {
                         setFiles((current) =>
                           current.filter((_, fileIndex) => fileIndex !== index),
-                        )
-                      }
+                        );
+                        if (isWord) { setWordDownload(null); setComplete(false); setResultMessage(""); }
+                      }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -1172,11 +1189,21 @@ export default function PdfTools({
               {error}
             </p>
           )}
-          {complete && (
+          {complete && isWord && wordDownload ? (
+            <div className="word-conversion-success" role="status">
+              <span className="word-conversion-success-icon"><Check size={17} /></span>
+              <div>
+                <strong>Your Word file is ready</strong>
+                <p>{resultMessage}</p>
+                <button type="button" onClick={runTool}>Convert again</button>
+              </div>
+            </div>
+          ) : complete && (
             <p className="tool-message tool-success">
               <Check size={15} /> {resultMessage || "Done. Your download is ready."}
             </p>
           )}
+          </div>
         </div>
 
         <footer className="tool-modal-footer">
@@ -1197,10 +1224,12 @@ export default function PdfTools({
               (isSign && signatureMode === "type" && !signatureText.trim()) ||
               (isRemove && pageNumber < 1)
             }
-            onClick={runTool}
+            onClick={() => isWord && wordDownload ? downloadBlob(wordDownload.blob, wordDownload.filename) : void runTool()}
           >
             {working ? (
               <LoaderCircle className="spinning" size={16} />
+            ) : isWord && wordDownload ? (
+              <Download size={16} />
             ) : isMerge ? (
               <Combine size={16} />
             ) : isSign ? (
@@ -1236,6 +1265,8 @@ export default function PdfTools({
             )}
             {working
               ? "Processing..."
+              : isWord && wordDownload
+                ? "Download Word file"
               : isMerge
                 ? "Preview merged PDF"
                 : isSign
