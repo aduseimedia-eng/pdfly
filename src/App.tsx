@@ -1,22 +1,40 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import Dashboard from "./components/Dashboard";
 import Reader from "./components/Reader";
 import Sidebar from "./components/Sidebar";
 import { deleteDocument, loadDocuments, saveDocument } from "./lib/library";
+import { clearReaderSession, readReaderSession, writeReaderSession } from "./lib/readerSession";
 import type { NavigationItem, PdfDocument } from "./types";
 
 export default function App() {
   const [active, setActive] = useState<NavigationItem>("Home");
   const [docs, setDocs] = useState<PdfDocument[]>([]);
   const [currentDocument, setCurrentDocument] = useState<PdfDocument | null>(null);
+  const [initialSession] = useState(readReaderSession);
+  const [restoringReader, setRestoringReader] = useState(() => initialSession !== null);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem("pdfly-theme") === "dark");
   const [storageError, setStorageError] = useState("");
 
   useEffect(() => {
-    void loadDocuments().then((saved) => setDocs((current) => [...current, ...saved.filter((doc) => !current.some((item) => item.id === doc.id))])).catch(() => setStorageError("Your saved library could not be opened. Documents will only be available for this session."));
-  }, []);
+    let cancelled = false;
+    void loadDocuments().then((saved) => {
+      if (cancelled) return;
+      setDocs((current) => [...current, ...saved.filter((doc) => !current.some((item) => item.id === doc.id))]);
+      if (initialSession) {
+        const document = saved.find((item) => item.id === initialSession.id && item.file);
+        if (document) setCurrentDocument({ ...document, lastPage: initialSession.page });
+        else {
+          clearReaderSession();
+          setStorageError("Your last document could not be restored. Please open the PDF again.");
+        }
+      }
+    }).catch(() => {
+      if (!cancelled) setStorageError(initialSession ? "Your last document could not be restored. Please open the PDF again." : "Your saved library could not be opened. Documents will only be available for this session.");
+    }).finally(() => { if (!cancelled) setRestoringReader(false); });
+    return () => { cancelled = true; };
+  }, [initialSession]);
   useEffect(() => { localStorage.setItem("pdfly-theme", dark ? "dark" : "light"); }, [dark]);
 
   const persist = (doc: PdfDocument) => {
@@ -29,6 +47,7 @@ export default function App() {
   const openDocument = (doc: PdfDocument) => {
     const updated = { ...doc, opened: "Just now", lastOpened: Date.now() };
     updateDocument(updated);
+    writeReaderSession({ id: updated.id, page: updated.lastPage ?? 1 });
     setCurrentDocument(updated);
   };
   const onUpload = (file: File) => {
@@ -43,12 +62,21 @@ export default function App() {
     };
     setDocs((prev) => [doc, ...prev]);
     persist(doc);
+    writeReaderSession({ id: doc.id, page: 1 });
     setCurrentDocument(doc);
+  };
+  const currentDocumentId = currentDocument?.id;
+  const updateReaderPage = useCallback((page: number) => {
+    if (currentDocumentId) writeReaderSession({ id: currentDocumentId, page });
+  }, [currentDocumentId]);
+  const leaveReader = () => {
+    clearReaderSession();
+    setCurrentDocument(null);
   };
   return (
     <div className={`app-shell ${dark ? "dark-theme" : ""} ${currentDocument ? "reader-app" : ""} ${active === "Home" ? "home-view" : ""} ${!currentDocument ? "main-pages-view" : ""}`}>
       {storageError && <div className="library-notice" role="alert">{storageError} <button onClick={() => setStorageError("")} aria-label="Dismiss notice">×</button></div>}
-      {!currentDocument ? <>
+      {restoringReader ? <div className="reader-restore-status" role="status"><span className="spinning-indicator" /> Restoring your PDF…</div> : !currentDocument ? <>
         <Sidebar active={active} onNavigate={setActive} collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)} dark={dark} onTheme={() => setDark((v) => !v)} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
         <Dashboard active={active} onNavigate={setActive} onOpen={openDocument} docs={docs} onStar={(id) => {
           const doc = docs.find((item) => item.id === id);
@@ -56,11 +84,11 @@ export default function App() {
         }} onRemove={(id) => {
           void deleteDocument(id).then(() => setDocs((prev) => prev.filter((doc) => doc.id !== id))).catch(() => setStorageError("The document could not be removed from your library."));
         }} onUpload={onUpload} onOpenSidebar={() => setMobileOpen(true)} />
-      </> : <Reader document={currentDocument} onDocumentUpdate={(changes) => {
+      </> : <Reader document={currentDocument} onPageChange={updateReaderPage} onDocumentUpdate={(changes) => {
         const updated = { ...currentDocument, ...changes };
         setCurrentDocument(updated);
         updateDocument(updated);
-      }} onBack={() => setCurrentDocument(null)} onTools={() => { setCurrentDocument(null); setActive("PDF Tools"); }} />}
+      }} onBack={() => { leaveReader(); setActive("Home"); }} onTools={() => { leaveReader(); setActive("PDF Tools"); }} />}
     </div>
   );
 }

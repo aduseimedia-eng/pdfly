@@ -54,11 +54,13 @@ export default function Reader({
   onBack,
   onTools,
   onDocumentUpdate,
+  onPageChange,
 }: {
   document: PdfDocument;
   onBack: () => void;
   onTools: () => void;
   onDocumentUpdate: (changes: Partial<PdfDocument>) => void;
+  onPageChange: (page: number) => void;
 }) {
   const [page, setPage] = useState(fileDoc.lastPage ?? 1);
   const [zoom, setZoom] = useState(100);
@@ -187,6 +189,9 @@ export default function Reader({
     };
   }, [fileDoc.file, fileDoc.id]);
   useEffect(() => {
+    if (pdfDocument && page >= 1 && page <= pdfDocument.numPages) onPageChange(page);
+  }, [page, pdfDocument, onPageChange]);
+  useEffect(() => {
     let cancelled = false;
     const query = term.trim();
     setMatches([]);
@@ -223,11 +228,13 @@ export default function Reader({
       <header className="reader-topbar">
         <div className="reader-file">
           <button
-            className="icon-button back-button"
-            aria-label="Back to dashboard"
+            className="reader-home-button"
+            aria-label="Back to home"
+            title="Back to home"
             onClick={closeReader}
           >
             <ArrowLeft size={18} />
+            <span>Home</span>
           </button>
           <span className="reader-file-icon">
             <span>PDF</span>

@@ -4470,3 +4470,33 @@ input:focus-visible {
 .reader-print-message.is-error { border-color: #efc5c5; color: #943c3c; }
 .reader-print-message button { display: grid; place-items: center; padding: 2px; border: 0; background: none; color: inherit; }
 @media (max-width: 700px) { .reader-print-message { top: 72px; right: 12px; font-size: 12px; } }
+.reader-restore-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 100vh;
+  color: #625970;
+  font-size: 14px;
+}
+.reader-home-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid #e8e4ef;
+  border-radius: 10px;
+  background: #fff;
+  color: #51485e;
+  font-size: 12px;
+  font-weight: 600;
+}
+.reader-home-button:hover { background: #f1eef8; color: #6c4ac7; }
+.dark-theme .reader-home-button { background: #34303c; border-color: #51485b; color: #f1edf6; }
+@media (max-width: 700px) {
+  .reader-home-button { width: 32px; min-height: 34px; padding: 0; }
+  .reader-home-button span { display: none; }
+}
