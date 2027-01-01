@@ -41,7 +41,7 @@ export default function Footer({ onNavigate, onOpenFile, onOpenTool }: Props) {
             <button onClick={() => onOpenTool("pdf-excel")}>PDF to Excel</button>
           </nav>
           <div className="site-footer-maker">
-            <h2>Made with care</h2>
+            <h2>Credit</h2>
             <p>Designed and developed by</p>
             <a href="https://aduseimedia.codes" target="_blank" rel="noopener noreferrer">
               Adusei Kenneth <ArrowUpRight size={16} aria-hidden="true" />
