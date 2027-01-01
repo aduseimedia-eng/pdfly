@@ -2,26 +2,28 @@
 
 type PrintOptions = {
   rotation: number;
-  name: string;
   signal: AbortSignal;
   onProgress: (page: number, total: number) => void;
 };
 
 export type PreparedPdfPrint = { print: () => void; dispose: () => void };
 
-/** Build a separate print document containing only the PDF's rendered pages. */
+/** Build a print-only view containing the PDF's rendered pages. */
 export async function preparePdfPrint(pdf: PDFDocumentProxy, options: PrintOptions): Promise<PreparedPdfPrint> {
-  const iframe = document.createElement("iframe");
-  iframe.setAttribute("aria-hidden", "true");
-  iframe.tabIndex = -1;
-  iframe.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none";
-  document.body.appendChild(iframe);
+  const printRoot = document.createElement("div");
+  printRoot.className = "pdfly-print-root";
+  printRoot.setAttribute("aria-hidden", "true");
+  const style = document.createElement("style");
+  style.textContent = ".pdfly-print-root{display:none} @media print{body > :not(.pdfly-print-root){display:none!important} html,body{margin:0!important;padding:0!important} .pdfly-print-root{display:block!important} .pdf-print-page{margin:0;padding:0;overflow:hidden;break-after:page;page-break-after:always} .pdf-print-page:last-child{break-after:auto;page-break-after:auto} .pdf-print-page img{display:block;width:100%;height:100%}}";
+  document.head.appendChild(style);
+  document.body.appendChild(printRoot);
   const urls: string[] = [];
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    iframe.remove();
+    printRoot.remove();
+    style.remove();
     for (const url of urls) URL.revokeObjectURL(url);
   };
   const checkCancelled = () => {
@@ -29,17 +31,6 @@ export async function preparePdfPrint(pdf: PDFDocumentProxy, options: PrintOptio
   };
 
   try {
-    const printWindow = iframe.contentWindow;
-    const printDocument = iframe.contentDocument;
-    if (!printWindow || !printDocument) throw new Error("Could not create a print view.");
-    printDocument.open();
-    printDocument.write("<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>");
-    printDocument.close();
-    printDocument.title = options.name;
-    const style = printDocument.createElement("style");
-    style.textContent = "html,body{margin:0;padding:0} .pdf-print-page{margin:0;padding:0;overflow:hidden;break-after:page;page-break-after:always} .pdf-print-page:last-child{break-after:auto;page-break-after:auto} .pdf-print-page img{display:block;width:100%;height:100%}";
-    printDocument.head.appendChild(style);
-
     for (let number = 1; number <= pdf.numPages; number++) {
       checkCancelled();
       options.onProgress(number, pdf.numPages);
@@ -50,7 +41,7 @@ export async function preparePdfPrint(pdf: PDFDocumentProxy, options: PrintOptio
       // Bound each canvas while keeping normal pages close to 144 dpi.
       const scale = Math.min(2, 4096 / Math.max(original.width, original.height), Math.sqrt(16000000 / (original.width * original.height)));
       const viewport = page.getViewport({ scale, rotation });
-      const canvas = printDocument.createElement("canvas");
+      const canvas = document.createElement("canvas");
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
       const context = canvas.getContext("2d", { alpha: false });
@@ -65,17 +56,17 @@ export async function preparePdfPrint(pdf: PDFDocumentProxy, options: PrintOptio
         checkCancelled();
         const url = URL.createObjectURL(blob);
         urls.push(url);
-        const wrapper = printDocument.createElement("section");
+        const wrapper = document.createElement("section");
         const pageName = `pdflyPage${number}`;
         wrapper.className = "pdf-print-page";
         wrapper.style.cssText = `page:${pageName};width:${original.width}pt;height:${original.height}pt`;
         style.textContent += ` @page ${pageName}{size:${original.width}pt ${original.height}pt;margin:0}`;
         if (number === 1) style.textContent += ` @page{size:${original.width}pt ${original.height}pt;margin:0}`;
-        const image = printDocument.createElement("img");
+        const image = document.createElement("img");
         image.alt = "";
         image.src = url;
         wrapper.appendChild(image);
-        printDocument.body.appendChild(wrapper);
+        printRoot.appendChild(wrapper);
         await image.decode();
         checkCancelled();
       } finally {
@@ -87,9 +78,7 @@ export async function preparePdfPrint(pdf: PDFDocumentProxy, options: PrintOptio
     return {
       print: () => {
         checkCancelled();
-        printWindow.addEventListener("afterprint", dispose, { once: true });
-        printWindow.focus();
-        printWindow.print();
+        window.print();
       },
       dispose,
     };

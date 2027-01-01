@@ -94,7 +94,6 @@ export default function Reader({
     setPrintMessage("Preparing your document for printing...");
     try {
       const view = await preparePdfPrint(pdfDocument, {
-        name: fileDoc.name,
         rotation,
         signal: controller.signal,
         onProgress: (current, total) => setPrintMessage(`Preparing page ${current} of ${total} for printing...`),
@@ -110,7 +109,7 @@ export default function Reader({
       if (printJob.current === controller) printJob.current = null;
       if (!controller.signal.aborted) { setPrinting(false); setPrintMessage(""); }
     }
-  }, [pdfDocument, fileDoc.name, rotation]);
+  }, [pdfDocument, rotation]);
   useEffect(() => () => {
     printJob.current?.abort();
     printView.current?.dispose();
