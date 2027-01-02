@@ -3167,16 +3167,16 @@ input:focus-visible {
   border-radius: 8px;
   color: #fff;
 }
-.home-tool-icon.blue { background: #a91f2d; }
-.home-tool-icon.orange { background: #bc2434; }
-.home-tool-icon.red { background: #c92536; }
-.home-tool-icon.teal { background: #a51a2a; }
-.home-tool-icon.green { background: #b92231; }
-.home-tool-icon.amber { background: #b52030; }
-.home-tool-icon.purple { background: #c72331; }
-.home-tool-icon.pink { background: #a91d2c; }
-.home-tool-icon.rose { background: #c32638; }
-.home-tool-icon.slate { background: #9d1928; }
+.home-tool-icon.blue { background: #21a5df; }
+.home-tool-icon.orange { background: #f07820; }
+.home-tool-icon.red { background: #e63445; }
+.home-tool-icon.teal { background: #1599a6; }
+.home-tool-icon.green { background: #12b884; }
+.home-tool-icon.amber { background: #eda21e; }
+.home-tool-icon.purple { background: #8639dc; }
+.home-tool-icon.pink { background: #d92370; }
+.home-tool-icon.rose { background: #ec315d; }
+.home-tool-icon.slate { background: #263248; }
 .home-tool-card strong {
   margin-bottom: 5px;
   color: #24232b;
@@ -3333,16 +3333,16 @@ input:focus-visible {
   border-radius: 10px;
   color: white;
 }
-.tool-catalog-grid .catalog-tool-card:nth-child(10n + 1) .catalog-tool-icon { background: #a91f2d; }
-.tool-catalog-grid .catalog-tool-card:nth-child(10n + 2) .catalog-tool-icon { background: #bc2434; }
-.tool-catalog-grid .catalog-tool-card:nth-child(10n + 3) .catalog-tool-icon { background: #c92536; }
-.tool-catalog-grid .catalog-tool-card:nth-child(10n + 4) .catalog-tool-icon { background: #a51a2a; }
-.tool-catalog-grid .catalog-tool-card:nth-child(10n + 5) .catalog-tool-icon { background: #b92231; }
-.tool-catalog-grid .catalog-tool-card:nth-child(10n + 6) .catalog-tool-icon { background: #b52030; }
-.tool-catalog-grid .catalog-tool-card:nth-child(10n + 7) .catalog-tool-icon { background: #c72331; }
-.tool-catalog-grid .catalog-tool-card:nth-child(10n + 8) .catalog-tool-icon { background: #a91d2c; }
-.tool-catalog-grid .catalog-tool-card:nth-child(10n + 9) .catalog-tool-icon { background: #c32638; }
-.tool-catalog-grid .catalog-tool-card:nth-child(10n) .catalog-tool-icon { background: #9d1928; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 1) .catalog-tool-icon { background: #21a5df; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 2) .catalog-tool-icon { background: #f07820; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 3) .catalog-tool-icon { background: #e63445; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 4) .catalog-tool-icon { background: #1599a6; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 5) .catalog-tool-icon { background: #12b884; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 6) .catalog-tool-icon { background: #eda21e; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 7) .catalog-tool-icon { background: #8639dc; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 8) .catalog-tool-icon { background: #d92370; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n + 9) .catalog-tool-icon { background: #ec315d; }
+.tool-catalog-grid .catalog-tool-card:nth-child(10n) .catalog-tool-icon { background: #263248; }
 .tool-catalog-grid .catalog-tool-copy {
   width: 100%;
   padding: 0 0 22px;

@@ -192,7 +192,7 @@ export default function Dashboard({
                 <p>Keep your PDF tools close at hand with the free desktop app.</p>
                 <span className="home-desktop-detail">Windows 64-bit | Unsigned installer; Windows may show a warning.</span>
               </div>
-              <a className="home-desktop-button" href="https://github.com/aduseimedia-eng/pdfly/releases/download/v1.0.1/PDFly_1.0.1_x64-setup.exe">
+              <a className="home-desktop-button" href="https://github.com/aduseimedia-eng/pdfly/releases/download/v1.0.2/PDFly_1.0.2_x64-setup.exe">
                 <Download size={18} aria-hidden="true" /> Download for Windows
               </a>
             </section>
