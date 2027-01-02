@@ -1,10 +1,8 @@
-import { FileText } from "lucide-react";
-
-export default function Brand() {
+﻿export default function Brand() {
   return (
     <div className="brand">
-      <span className="brand-mark">
-        <FileText size={19} strokeWidth={2.2} />
+      <span className="brand-mark" aria-hidden="true">
+        <img src={`${import.meta.env.BASE_URL}pdfly-logo.png`} alt="" />
       </span>
       <span>pdfly</span>
     </div>
