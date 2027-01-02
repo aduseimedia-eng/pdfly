@@ -652,6 +652,7 @@ export default function Reader({
         <PdfTools
           tool={activeTool}
           onClose={() => setActiveTool(null)}
+          onHome={closeReader}
           initialFile={fileDoc.file}
           initialPage={page}
         />

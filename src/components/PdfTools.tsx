@@ -13,6 +13,7 @@ import {
   PenLine,
   LoaderCircle,
   Hash,
+  House,
   Image,
   LockKeyhole,
   RotateCw,
@@ -117,6 +118,7 @@ const formatFileSize = (size: number) =>
 type Props = {
   tool: PdfTool;
   onClose: () => void;
+  onHome: () => void;
   initialFile?: File;
   initialPage?: number;
 };
@@ -124,6 +126,7 @@ type Props = {
 export default function PdfTools({
   tool,
   onClose,
+  onHome,
   initialFile,
   initialPage = 1,
 }: Props) {
@@ -759,9 +762,14 @@ export default function PdfTools({
               </p>
             </div>
           </div>
-          <button className="icon-button" onClick={onClose} aria-label="Close">
-            <X size={18} />
-          </button>
+          <div className="tool-header-actions">
+            <button type="button" className="tool-home-button" onClick={onHome} aria-label="Go to home" title="Go to home">
+              <House size={18} aria-hidden="true" /><span>Home</span>
+            </button>
+            <button type="button" className="tool-close-button" onClick={onClose} aria-label="Close tool" title="Close tool">
+              <X size={19} aria-hidden="true" />
+            </button>
+          </div>
         </header>
 
         <div className={`tool-modal-body ${isWord && files.length ? "word-conversion-layout" : ""}`}>

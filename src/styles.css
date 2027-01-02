@@ -4741,3 +4741,24 @@ input:focus-visible {
 @media (max-width: 600px) {
   .home-view .brand-mark, .main-pages-view .brand-mark, .header-left .brand-mark { width: 42px; height: 42px; }
 }
+
+/* Navigation in the full-page tool header. */
+.tool-workspace .tool-modal-heading { min-width: 0; }
+.tool-header-actions { display: flex; flex: none; align-items: center; gap: 10px; }
+.tool-home-button, .tool-close-button { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 9px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.tool-home-button { padding: 0 14px; border: 1px solid #e5c9cd; background: #fff; color: #a92232; }
+.tool-home-button:hover { background: #fff1f2; }
+.tool-close-button { width: 42px; padding: 0; border: 1px solid #b82030; background: #bd2d39; color: #fff; }
+.tool-close-button:hover { border-color: #941827; background: #941827; }
+.tool-home-button:focus-visible, .tool-close-button:focus-visible { outline: 3px solid #e77e88; outline-offset: 3px; }
+.dark-theme .word-tool-workspace .tool-home-button { border-color: #a86a72; background: #302a3a; color: #ffdadd; }
+.dark-theme .word-tool-workspace .tool-home-button:hover { background: #4a3038; }
+@media (max-width: 600px) {
+  .tool-header-actions { gap: 6px; }
+  .tool-home-button { width: 40px; min-height: 40px; padding: 0; }
+  .tool-home-button span { display: none; }
+  .tool-close-button { width: 40px; min-height: 40px; }
+  .tool-workspace .tool-modal-header { gap: 8px; }
+  .tool-workspace .tool-modal-heading { gap: 8px; }
+  .tool-workspace .tool-modal-heading p { max-width: none; }
+}
