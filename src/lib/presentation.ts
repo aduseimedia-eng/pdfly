@@ -1,4 +1,5 @@
-﻿import { pdfjsAssetOptions } from "./pdfjsOptions";
+import { createEnglishOcrWorker } from "./ocrWorker";
+import { pdfjsAssetOptions } from "./pdfjsOptions";
 import { estimateTextColor, hasUnmappedTextPixels } from "./presentationLayout";
 
 export type PowerPointResult = { blob: Blob; editablePages: number; imageOnlyPages: number; ocrPages: number };
@@ -102,8 +103,7 @@ export async function convertPdfToPowerPoint(file: File, onProgress?: (current: 
         if (!editable && ocrImagePages) {
           if (!ocrWorker) {
             onProgress?.(number, pdf.numPages, "ocr-model");
-            const tesseract = await import("tesseract.js");
-            ocrWorker = await tesseract.createWorker("eng");
+            ocrWorker = await createEnglishOcrWorker();
           }
           onProgress?.(number, pdf.numPages, "ocr");
           const recognition = await ocrWorker.recognize(source?.canvas ?? background.canvas, {}, { blocks: true });

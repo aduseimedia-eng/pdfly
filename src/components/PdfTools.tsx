@@ -172,6 +172,7 @@ export default function PdfTools({
   const inputRef = useRef<HTMLInputElement>(null);
   const signatureRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
+  const isExtension = globalThis.location.protocol === "chrome-extension:";
   const isMerge = tool === "merge";
   const isSign = tool === "sign";
   const isRemove = tool === "remove";
@@ -956,7 +957,7 @@ export default function PdfTools({
                 <span>Also include visual copies of the original pages</span>
               </label>
               <p className="tool-hint">
-                Editable text is reconstructed, so layouts and graphics may change. Select this option to include full-page visual references before the editable text. Scanned pages use English OCR; the first run downloads the model.
+                Editable text is reconstructed, so layouts and graphics may change. Select this option to include full-page visual references before the editable text. Scanned pages use English OCR. {isExtension ? "The OCR model is included in the extension." : "The first OCR run downloads the model."}
               </p>
             </>
           )}
@@ -966,7 +967,7 @@ export default function PdfTools({
               <input type="checkbox" checked={ocrPresentationPages} onChange={(event) => setOcrPresentationPages(event.target.checked)} />
               <span>Use OCR to make image-only pages editable</span>
             </label>
-            <p className="tool-hint">Selectable text becomes editable text boxes; graphics stay in the background. OCR creates text-only slides, so images and graphics on those pages are not retained. Without OCR, unsupported pages remain images. Fonts and placement may vary; the first OCR run downloads an English model.</p>
+            <p className="tool-hint">Selectable text becomes editable text boxes; graphics stay in the background. OCR creates text-only slides, so images and graphics on those pages are not retained. Without OCR, unsupported pages remain images. Fonts and placement may vary. {isExtension ? "The English OCR model is included in the extension." : "The first OCR run downloads an English model."}</p>
           </>}
           {isPdfToPptx && working && <p className="tool-message" role="status">{presentationProgress}</p>}
           {isPdfToExcel && (
@@ -975,7 +976,7 @@ export default function PdfTools({
           {isPdfToExcel && working && <p className="tool-message" role="status">{spreadsheetProgress}</p>}
           {isExcelPdf && <p className="tool-hint">Prints sheet values and merged cells. Formulas use cached results; charts, styles and exact print layouts may not be preserved. Choose Save as PDF in the print dialog.</p>}
           {isOcr && (
-            <p className="tool-hint">The first run downloads an English OCR model. Your PDF pages are recognized and rebuilt locally as a searchable copy.</p>
+            <p className="tool-hint">{isExtension ? "The English OCR model is included in the extension." : "The first run downloads an English OCR model."} Your PDF pages are recognized and rebuilt locally as a searchable copy.</p>
           )}
           {isOcr && working && <p className="tool-message" role="status">{ocrProgress}</p>}
 

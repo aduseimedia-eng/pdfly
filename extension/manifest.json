@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "PDFly - PDF tools",
+  "description": "Read, organize, and convert PDFs on your device.",
+  "version": "1.0.3",
+  "action": {
+    "default_title": "Open PDFly",
+    "default_icon": { "32": "icons/32.png", "128": "icons/128.png" }
+  },
+  "icons": { "32": "icons/32.png", "128": "icons/128.png" },
+  "background": { "service_worker": "background.js" },
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" }
+}

@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
-    "publish:pages": "npm run build -- --base=/pdfly/ && node scripts/publish-pages.mjs"
+    "publish:pages": "npm run build -- --base=/pdfly/ && node scripts/publish-pages.mjs",
+    "build:extension": "tsc -b && node scripts/build-extension.mjs"
   },
   "dependencies": {
     "@arshad-shah/qpdf-wasm": "^0.1.0",
@@ -31,6 +32,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
     "@tauri-apps/cli": "^2.13.1",
+    "@tesseract.js-data/eng": "^1.0.0",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

@@ -2,6 +2,7 @@ import type { PDFPage, TransformationMatrix } from "pdf-lib";
 import type { ISectionOptions } from "docx";
 type TesseractWorker = import("tesseract.js").Worker;
 import { pdfjsAssetOptions } from "./pdfjsOptions";
+import { createEnglishOcrWorker } from "./ocrWorker";
 import { signatureOrigin, type PdfSignaturePosition } from "./signaturePlacement";
 
 export async function mergePdfFiles(files: File[]): Promise<Blob> {
@@ -362,8 +363,7 @@ export async function createSearchableOcrPdf(
   file: File,
   onProgress?: (current: number, total: number) => void,
 ): Promise<{ blob: Blob; emptyPages: number[] }> {
-  const [{ createWorker }, pdfjs, workerUrl, { PDFDocument, StandardFonts }] = await Promise.all([
-    import("tesseract.js"),
+  const [pdfjs, workerUrl, { PDFDocument, StandardFonts }] = await Promise.all([
     import("pdfjs-dist/legacy/build/pdf.mjs"),
     import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
     import("pdf-lib"),
@@ -376,7 +376,7 @@ export async function createSearchableOcrPdf(
   let worker: TesseractWorker | undefined;
   try {
     const source = await loadingTask.promise;
-    worker = await createWorker("eng");
+    worker = await createEnglishOcrWorker();
     const output = await PDFDocument.create();
     const font = await output.embedFont(StandardFonts.Helvetica);
     const emptyPages: number[] = [];
@@ -700,8 +700,7 @@ export async function convertPdfToWord(
       await page.render({ canvas, canvasContext: context, viewport: imageViewport }).promise;
       if (!ocrWorker) {
         onProgress?.(pageNumber, pdf.numPages, "ocr-model");
-        const tesseract = await import("tesseract.js");
-        ocrWorker = await tesseract.createWorker("eng");
+        ocrWorker = await createEnglishOcrWorker();
       }
       onProgress?.(pageNumber, pdf.numPages, "ocr");
       const recognition = await ocrWorker.recognize(canvas, {}, { blocks: true });
